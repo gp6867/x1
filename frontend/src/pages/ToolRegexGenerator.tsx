@@ -4,6 +4,8 @@ import { ArrowLeft, Code2, ArrowRight, Loader, Copy, Check, Shield, Zap } from '
 import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 import axios from 'axios';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -113,9 +115,9 @@ const ToolRegexGenerator: React.FC = () => {
                   {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? 'Copied!' : 'Copy'}
                 </button>
               </div>
-              <div className="p-6 text-slate-700 dark:text-slate-300 whitespace-pre-wrap text-sm leading-relaxed font-mono">
-                {result}
-              </div>
+              <div className="p-6 text-slate-700 dark:text-slate-300 text-sm leading-relaxed prose dark:prose-invert max-w-none">
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{result}</ReactMarkdown>
+                </div>
               <p className="px-6 pb-4 text-xs text-slate-500 dark:text-slate-500 border-t border-slate-200 dark:border-slate-800 pt-4">
                 Test the pattern on regex101.com before using it in production. AI suggestions may miss edge cases.
               </p>
