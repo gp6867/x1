@@ -5,6 +5,7 @@ import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 import { regexExamples } from '../data/regexExamples';
 import InlineErrorFixer from '../components/InlineErrorFixer';
+import RegexTester from '../components/RegexTester';
 
 const RegexExamplePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -96,6 +97,8 @@ const RegexExamplePage: React.FC = () => {
               </div>
             </div>
           </div>
+
+          <RegexTester pattern={example.pattern} />
 
           <InlineErrorFixer 
             initialText={example.pattern}
