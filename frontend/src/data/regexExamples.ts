@@ -33,9 +33,9 @@ export const regexExamples: RegexExample[] = [
   },
   {
     slug: 'password-validation',
-    title: "Strong Password Validation Regex",
+    title: "Password Validation Regex - Free Pattern & Tester",
     pattern: `^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$`,
-    metaTitle: "Strong Password Regex — Minimum 8 chars, 1 Uppercase",
+    metaTitle: "Password Validation Regex - Minimum 8 chars, 1 Uppercase",
     metaDescription: "Regex for strong password validation. Requires 8+ characters, uppercase, lowercase, number, and special character. Works in JS, Python, PHP.",
     shortAnswer: "This regex enforces a strong password policy: at least 8 characters, one uppercase letter, one lowercase letter, one number, and one special character.",
     explanation: "It uses lookaheads: (?=.*[a-z]) checks for a lowercase, (?=.*[A-Z]) for uppercase, (?=.*\\d) for a number, and (?=.*[@$!%*?&]) for a special character. The [A-Za-z\\d@$!%*?&]{8,} ensures the password is at least 8 characters long and only contains allowed characters.",

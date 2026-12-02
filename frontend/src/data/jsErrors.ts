@@ -271,7 +271,7 @@ export const jsErrors: JsError[] = [
   },
   {
     slug: 'dom-exception-not-enough-arguments',
-    title: "Fix: Uncaught DOMException: Failed to execute 'querySelector'",
+    title: "Uncaught DOMException: Failed to execute 'querySelector' - Fix",
     exactMessage: `Uncaught DOMException: Failed to execute 'querySelector' on 'Document': '##id' is not a valid selector.`,
     metaTitle: "Fix Uncaught DOMException: Failed to execute 'querySelector'",
     metaDescription: "Fix Uncaught DOMException: Failed to execute 'querySelector' on 'Document'. Cause, invalid CSS selectors, and how to fix.",
