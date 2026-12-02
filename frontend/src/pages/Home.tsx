@@ -428,8 +428,8 @@ const Home: React.FC = () => {
               <div className="border border-slate-200 dark:border-slate-800 rounded-2xl p-8 bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/20 dark:shadow-none">
                 <div className="flex items-center justify-between mb-6">
                   <div>
-                    <div className="text-sm font-medium text-slate-500 mb-1">Free Plan</div>
-                    <div className="text-4xl font-extrabold text-slate-900 dark:text-white">₹0</div>
+                    <div className="text-sm font-medium text-slate-500 mb-1">Free Tier</div>
+                    <div className="text-4xl font-extrabold text-slate-900 dark:text-white">$0</div>
                   </div>
                   <span className="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-full uppercase tracking-wide">
                     Active
