@@ -30,22 +30,7 @@ const PythonErrorPage: React.FC = () => {
     );
   }
 
-  const handleGetFix = async () => {
-    setLoading(true);
-    setResult('');
-    try {
-      const response = await axios.post(`${API_URL}/chat/guest`, {
-        message: `Fix this Python error and explain briefly:\n\n${error.exactMessage}\n\nContext: ${error.cause}`
-      });
-      if (response.data.success) {
-        setResult(response.data.message);
-      }
-    } catch (err) {
-      setResult('Sorry, the tool is busy. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  
 
   const faqSchema = {
     '@context': 'https://schema.org',
@@ -128,25 +113,9 @@ const PythonErrorPage: React.FC = () => {
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{error.shortAnswer}</p>
           </div>
 
-          <div className="mb-8">
-            <button
-              onClick={handleGetFix}
-              disabled={loading}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
-            >
-              {loading ? <Loader className="animate-spin" size={20} /> : 'Get AI Fix for This Error'} <ArrowRight size={20} />
-            </button>
-          </div>
+          
 
-          {result && (
-            <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-8">
-              <h3 className="font-bold text-slate-900 dark:text-white mb-4 border-b border-slate-200 dark:border-slate-800 pb-2">AI Suggested Fix</h3>
-              <div className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap text-sm leading-relaxed">{result}</div>
-              <p className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-500">
-                AI suggestions can be wrong. Review and test before applying.
-              </p>
-            </div>
-          )}
+          
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Why this error happens</h2>
