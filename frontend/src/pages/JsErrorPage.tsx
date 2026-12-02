@@ -5,6 +5,8 @@ import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 import axios from 'axios';
 import { jsErrors } from '../data/jsErrors';
+import InlineErrorFixer from '../components/InlineErrorFixer';
+import SelectorTester from '../components/SelectorTester';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -92,7 +94,7 @@ const JsErrorPage: React.FC = () => {
 
         <main className="max-w-3xl mx-auto px-6 py-12">
           <nav className="mb-6 text-xs text-slate-500 dark:text-slate-500">
-            <span>Home</span> / <span className="text-slate-500">JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.slug}</span>
+            <span>Home</span> / <span>JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.slug}</span>
           </nav>
 
           <div className="mb-8">
@@ -102,6 +104,7 @@ const JsErrorPage: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mb-4 leading-tight">
               {error.title}
             </h1>
+            
             <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500 mb-4">
               <span>By <strong className="text-slate-700 dark:text-slate-300">Samrat</strong></span>
               <span>•</span>
@@ -119,18 +122,23 @@ const JsErrorPage: React.FC = () => {
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{error.shortAnswer}</p>
           </div>
 
-          <div className="mb-6 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-emerald-800 dark:text-emerald-300 font-medium">Want to understand how this JavaScript error happened?</p>
-            <button onClick={() => navigate('/tools/code-explainer')} className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-bold text-sm transition shrink-0">
-              Explain Your Code with AI →
-            </button>
-          </div>
+          {/* Inline Tool Box */}
+          <InlineErrorFixer 
+            initialText={error.exactMessage}
+            toolType="js"
+            toolName="AI Code Explainer"
+            toolLink="/tools/code-explainer"
+            promptPrefix="Fix this JavaScript error and explain the cause briefly:"
+          />
+
+          {/* Live Selector Tester - Only for DOMException */}
+          {error.slug === 'dom-exception-not-enough-arguments' && <SelectorTester />}
 
           <div className="mb-8">
             <button
               onClick={handleGetFix}
               disabled={loading}
-              className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
+              className="w-full bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2"
             >
               {loading ? <Loader className="animate-spin" size={20} /> : 'Get AI Fix for This Error'} <ArrowRight size={20} />
             </button>
@@ -186,13 +194,12 @@ const JsErrorPage: React.FC = () => {
             </div>
           </section>
 
-          {/* NEW: Search Keywords Section */}
           <section className="mb-10">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
               <Search size={18} /> Related Search Terms
             </h2>
             <div className="flex flex-wrap gap-2">
-              {error.searchKeywords.map((keyword, i) => (
+              {error.searchKeywords?.map((keyword, i) => (
                 <span key={i} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-lg text-xs">
                   {keyword}
                 </span>
@@ -225,15 +232,6 @@ const JsErrorPage: React.FC = () => {
               <p className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Need to fix JS code not just errors?</p>
               <p className="text-xs text-slate-600 dark:text-slate-400">Use the free <button onClick={() => navigate('/tools/code-explainer')} className="text-emerald-600 hover:underline font-semibold">AI Code Explainer</button> to paste any JS snippet and get a line-by-line explanation.</p>
             </div>
-          </div>
-
-
-          <div className="mb-8 p-6 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-center">
-            <h3 className="font-bold text-slate-900 dark:text-white mb-2">Need to debug your actual JavaScript code?</h3>
-            <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Paste your code and our AI will explain it line-by-line.</p>
-            <button onClick={() => navigate('/tools/code-explainer')} className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-lg font-bold transition">
-              Try AI Code Explainer →
-            </button>
           </div>
 
           <div className="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl p-6 text-center text-white">
