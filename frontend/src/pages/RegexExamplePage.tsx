@@ -98,7 +98,14 @@ const RegexExamplePage: React.FC = () => {
             </div>
           </div>
 
-          <RegexTester pattern={example.pattern} />
+          
+
+          
+
+          <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl p-4 mb-8">
+            <p className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase mb-2">Quick answer</p>
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{example.shortAnswer}</p>
+          </div>
 
           <InlineErrorFixer 
             initialText={example.pattern}
@@ -110,10 +117,7 @@ const RegexExamplePage: React.FC = () => {
             placeholder="Describe what you want to match..."
           />
 
-          <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl p-4 mb-8">
-            <p className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase mb-2">Quick answer</p>
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{example.shortAnswer}</p>
-          </div>
+          <RegexTester pattern={example.pattern} />
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">How it works</h2>
