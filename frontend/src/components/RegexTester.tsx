@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { TestTube, CheckCircle, XCircle } from 'lucide-react';
 
 const RegexTester = ({ pattern }: { pattern: string }) => {
   const [testString, setTestString] = useState('');
@@ -17,23 +18,31 @@ const RegexTester = ({ pattern }: { pattern: string }) => {
   }
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 mb-8">
-      <h3 className="font-bold text-lg text-slate-900 dark:text-white mb-2">Live Regex Tester</h3>
-      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">Type a string below to see if it matches this pattern.</p>
-      
-      <input 
-        type="text" 
-        value={testString} 
-        onChange={(e) => setTestString(e.target.value)} 
-        placeholder="Type here to test..."
-        className="w-full px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-sm focus:ring-2 focus:ring-blue-500 outline-none mb-3"
-      />
-
-      {testString && (
-        <div className={`p-3 rounded-lg text-sm font-semibold ${match ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
-          {match ? '✅ Match found! Your string is valid.' : '❌ No match. Your string does not fit the pattern.'}
+    <div className="mb-10 bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-800 rounded-2xl shadow-sm overflow-hidden">
+      <div className="bg-blue-50 dark:bg-blue-900/20 px-6 py-4 border-b border-blue-100 dark:border-blue-800 flex items-center gap-3">
+        <TestTube className="text-blue-600" size={24} />
+        <div>
+          <h3 className="font-bold text-lg text-slate-900 dark:text-white">Live Regex Tester</h3>
+          <p className="text-sm text-slate-600 dark:text-slate-400">Type a string below to see if it matches this pattern.</p>
         </div>
-      )}
+      </div>
+      
+      <div className="p-6">
+        <input 
+          type="text" 
+          value={testString} 
+          onChange={(e) => setTestString(e.target.value)} 
+          placeholder="Type here to test... (e.g. Passw0rd!)"
+          className="w-full px-5 py-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-base focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 outline-none transition-all mb-4"
+        />
+
+        {testString && (
+          <div className={`p-4 rounded-xl flex items-center gap-3 text-base font-bold transition-all ${match ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-200' : 'bg-red-50 text-red-700 border-2 border-red-200'}`}>
+            {match ? <CheckCircle size={24} className="flex-shrink-0" /> : <XCircle size={24} className="flex-shrink-0" />}
+            <span>{match ? 'Match found! Your string is valid.' : 'No match. Your string does not fit the pattern.'}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
