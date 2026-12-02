@@ -22,9 +22,9 @@ const SelectorTester = () => {
   };
 
   return (
-    <div className="mb-10 bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-800 rounded-2xl shadow-sm overflow-hidden">
-      <div className="bg-amber-50 dark:bg-amber-900/20 px-6 py-4 border-b border-amber-100 dark:border-amber-800 flex items-center gap-3">
-        <Code className="text-amber-600" size={24} />
+    <div className="mb-10 bg-white dark:bg-slate-900 border-2 border-emerald-200 dark:border-emerald-800 rounded-2xl shadow-sm overflow-hidden">
+      <div className="bg-emerald-50 dark:bg-emerald-900/20 px-6 py-4 border-b border-emerald-100 dark:border-emerald-800 flex items-center gap-3">
+        <Code className="text-emerald-600" size={24} />
         <div>
           <h3 className="font-bold text-lg text-slate-900 dark:text-white">Live Selector Tester</h3>
           <p className="text-sm text-slate-600 dark:text-slate-400">Paste a CSS selector below to check if it throws a DOMException.</p>
@@ -38,9 +38,9 @@ const SelectorTester = () => {
             value={selector} 
             onChange={(e) => setSelector(e.target.value)} 
             placeholder="e.g. #1box, .item, or div > p"
-            className="flex-1 px-5 py-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-base focus:ring-4 focus:ring-amber-500/20 focus:border-amber-500 outline-none transition-all"
+            className="flex-1 px-5 py-4 rounded-xl border-2 border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white font-mono text-base focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none transition-all"
           />
-          <button onClick={testSelector} className="bg-amber-500 hover:bg-amber-600 text-white px-8 py-4 rounded-xl font-bold text-base transition flex items-center justify-center gap-2 shadow-md">
+          <button onClick={testSelector} className="bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-4 rounded-xl font-bold text-base transition flex items-center justify-center gap-2 shadow-md">
             <Play size={20} /> Test Now
           </button>
         </div>
