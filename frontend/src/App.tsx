@@ -2,12 +2,12 @@ import React, { useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { trackPageView } from './utils/analytics';
 
-// Core Pages
+// Core Pages (Load immediately because they are landing pages)
 import Home from './pages/Home';
-import Login from './pages/auth/Login';
-import Register from './pages/auth/Register';
 
-// Lazy Loaded Pages
+// Lazy Loaded Pages (Load only when user goes to these routes)
+const Login = lazy(() => import('./pages/auth/Login'));
+const Register = lazy(() => import('./pages/auth/Register'));
 const Chat = lazy(() => import('./pages/chat/Chat'));
 const ChatNew = lazy(() => import('./pages/chat/ChatNew'));
 const Blog = lazy(() => import('./pages/Blog'));
@@ -28,11 +28,13 @@ const PythonErrorsHub = lazy(() => import('./pages/PythonErrorsHub'));
 const JsErrorPage = lazy(() => import('./pages/JsErrorPage'));
 const RegexExamplePage = lazy(() => import('./pages/RegexExamplePage'));
 const RegexExamplesHub = lazy(() => import('./pages/RegexExamplesHub'));
-const ErrorFixerPage = lazy(() => import('./pages/ErrorFixerPage')); // ✅ New Tool
+const ErrorFixerPage = lazy(() => import('./pages/ErrorFixerPage'));
 const Settings = lazy(() => import('./pages/settings/Settings'));
 const OAuthCallback = lazy(() => import('./pages/oauth/Callback'));
-const AIVideo = lazy(() => import('./pages/ai/AIVideo'));
-const AIImages = lazy(() => import('./pages/ai/AIImages'));
+
+// ❌ AI VIDEO AND IMAGES (COMMENTED OUT - Re-enable when needed)
+// const AIVideo = lazy(() => import('./pages/ai/AIVideo'));
+// const AIImages = lazy(() => import('./pages/ai/AIImages'));
 
 import './App.css';
 
@@ -77,7 +79,7 @@ function App() {
           <Route path="/js-errors/:slug" element={<JsErrorPage />} />
           <Route path="/regex-examples" element={<RegexExamplesHub />} />
           <Route path="/regex-examples/:slug" element={<RegexExamplePage />} />
-          <Route path="/fix/:errorSlug" element={<ErrorFixerPage />} /> {/* ✅ New Route */}
+          <Route path="/fix/:errorSlug" element={<ErrorFixerPage />} />
 
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -88,8 +90,9 @@ function App() {
           <Route path="/chat/new" element={<ChatNew />} />
           <Route path="/settings" element={<Settings />} />
           
-          <Route path="/ai-video" element={<AIVideo />} />
-          <Route path="/ai-images" element={<AIImages />} />
+          {/* ❌ AI VIDEO AND IMAGES ROUTES (COMMENTED OUT - Re-enable when needed) */}
+          {/* <Route path="/ai-video" element={<AIVideo />} /> */}
+          {/* <Route path="/ai-images" element={<AIImages />} /> */}
 
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
