@@ -107,7 +107,7 @@ const InlineErrorFixer: React.FC<InlineErrorFixerProps> = ({
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-1.5 text-xs text-slate-500">
+      <div className="mt-4 flex items-center gap-1.5 text-xs text-slate-600">
         <Shield size={14} /> AI suggestions can be wrong. Review and test before applying.
       </div>
     </div>

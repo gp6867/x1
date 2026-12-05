@@ -77,7 +77,7 @@ const PythonErrorPage: React.FC = () => {
         </header>
 
         <main className="max-w-3xl mx-auto px-6 py-12">
-          <nav className="mb-6 text-xs text-slate-500 dark:text-slate-500">
+          <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
             <span>Home</span> / <button onClick={() => navigate('/python-errors')} className="hover:underline">Python Errors</button> / <span className="text-slate-900 dark:text-white">{error.slug}</span>
           </nav>
 
@@ -88,7 +88,7 @@ const PythonErrorPage: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mb-4 leading-tight">
               {error.title}
             </h1>
-            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500 mb-4">
+            <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 mb-4">
               <span>By <strong className="text-slate-700 dark:text-slate-300">Samrat</strong></span>
               <span>•</span>
               <span>Last updated: Nov 2026</span>
