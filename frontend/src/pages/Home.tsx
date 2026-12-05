@@ -4,117 +4,114 @@ import { ArrowRight, Brain, Code, Search, Check, PenTool, Globe, Image as ImageI
 import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 
+// 🚀 PERFORMANCE FIX: Static data ko component ke BAHAR nikala taaki re-render par memory allocate na ho (Fixes TBT)
+const navLinks = [
+  { to: '/home', label: 'Home' },
+  { to: '/blog', label: 'Blog' },
+  { to: '/pricing', label: 'Pricing' },
+  { to: '/contact', label: 'Contact' },
+  { to: '/tools/python-error-fixer', label: 'Python Fixer' },
+  { to: '/tools/regex-generator', label: 'Regex' },
+  { to: '/tools/code-explainer', label: 'Explainer' },
+];
+
+const freeTools = [
+  {
+    to: '/tools/python-error-fixer',
+    icon: Terminal,
+    iconBg: 'bg-red-50 dark:bg-red-900/30',
+    iconBgHover: 'group-hover:bg-red-100 dark:group-hover:bg-red-900/50',
+    iconColor: 'text-red-600',
+    borderHover: 'hover:border-red-300 dark:hover:border-red-700',
+    title: 'Python Error Fixer',
+    desc: 'Paste any Python traceback and get an AI-suggested fix in seconds.',
+    cta: 'Fix an error',
+    ctaColor: 'text-red-600',
+  },
+  {
+    to: '/tools/regex-generator',
+    icon: Code2,
+    iconBg: 'bg-blue-50 dark:bg-blue-900/30',
+    iconBgHover: 'group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50',
+    iconColor: 'text-blue-600',
+    borderHover: 'hover:border-blue-300 dark:hover:border-blue-700',
+    title: 'AI Regex Generator',
+    desc: 'Describe what you want to match in plain English and get a regex pattern.',
+    cta: 'Generate regex',
+    ctaColor: 'text-blue-600',
+  },
+  {
+    to: '/tools/code-explainer',
+    icon: BookOpen,
+    iconBg: 'bg-purple-50 dark:bg-purple-900/30',
+    iconBgHover: 'group-hover:bg-purple-100 dark:group-hover:bg-purple-900/50',
+    iconColor: 'text-purple-600',
+    borderHover: 'hover:border-purple-300 dark:hover:border-purple-700',
+    title: 'AI Code Explainer',
+    desc: 'Paste any code and get a line-by-line explanation with bug checks.',
+    cta: 'Explain code',
+    ctaColor: 'text-purple-600',
+  },
+];
+
+const skills = [
+  {
+    icon: Brain,
+    title: 'Real AI Memory',
+    desc: 'Remembers your name, projects, code, and context across every chat — not just the last conversation.',
+  },
+  {
+    icon: Code,
+    title: 'Coding Agent',
+    desc: 'Writes, debugs, and explains code in Python, JavaScript, React, and more. With syntax highlighting and one-click copy.',
+  },
+  {
+    icon: PenTool,
+    title: 'Writing & Content',
+    desc: 'Drafts emails, blogs, and social posts. Edits for tone, grammar, and clarity in seconds.',
+  },
+  {
+    icon: Globe,
+    title: 'Web Design & Dev',
+    desc: 'Generates HTML, CSS, and Tailwind layouts. Prototypes UIs and fixes responsive design bugs.',
+  },
+  {
+    icon: Search,
+    title: 'Deep Research',
+    desc: 'Multi-source search for complex questions. Get thorough answers and summaries, not just links.',
+  },
+  {
+    icon: ImageIcon,
+    title: 'Image Vision',
+    desc: 'Upload screenshots, charts, or photos. The AI analyzes them and answers questions about what it sees.',
+  },
+];
+
+const faqSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      '@type': 'Question',
+      name: 'What is MonsterX AI?',
+      acceptedAnswer: { '@type': 'Answer', text: 'MonsterX AI is an advanced AI assistant with persistent memory, a coding agent, and tools for debugging Python errors and generating regex.' }
+    },
+    {
+      '@type': 'Question',
+      name: 'Is MonsterX AI free to use?',
+      acceptedAnswer: { '@type': 'Answer', text: 'Yes, MonsterX AI offers a free tier with 30 messages per day. No credit card is required.' }
+    },
+    {
+      '@type': 'Question',
+      name: 'How is this different from ChatGPT?',
+      acceptedAnswer: { '@type': 'Answer', text: 'MonsterX AI has persistent memory across conversations, meaning it remembers your project context. ChatGPT forgets unless you re-paste context.' }
+    }
+  ]
+};
+
 const Home: React.FC = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // Navigation links (desktop + mobile dono ke liye)
-  const navLinks = [
-    { to: '/home', label: 'Home' },
-    { to: '/blog', label: 'Blog' },
-    { to: '/pricing', label: 'Pricing' },
-    { to: '/contact', label: 'Contact' },
-    { to: '/tools/python-error-fixer', label: 'Python Fixer' },
-    { to: '/tools/regex-generator', label: 'Regex' },
-    { to: '/tools/code-explainer', label: 'Explainer' },
-  ];
-
-  // Free tools cards
-  const freeTools = [
-    {
-      to: '/tools/python-error-fixer',
-      icon: Terminal,
-      iconBg: 'bg-red-50 dark:bg-red-900/30',
-      iconBgHover: 'group-hover:bg-red-100 dark:group-hover:bg-red-900/50',
-      iconColor: 'text-red-600',
-      borderHover: 'hover:border-red-300 dark:hover:border-red-700',
-      title: 'Python Error Fixer',
-      desc: 'Paste any Python traceback and get an AI-suggested fix in seconds.',
-      cta: 'Fix an error',
-      ctaColor: 'text-red-600',
-    },
-    {
-      to: '/tools/regex-generator',
-      icon: Code2,
-      iconBg: 'bg-blue-50 dark:bg-blue-900/30',
-      iconBgHover: 'group-hover:bg-blue-100 dark:group-hover:bg-blue-900/50',
-      iconColor: 'text-blue-600',
-      borderHover: 'hover:border-blue-300 dark:hover:border-blue-700',
-      title: 'AI Regex Generator',
-      desc: 'Describe what you want to match in plain English and get a regex pattern.',
-      cta: 'Generate regex',
-      ctaColor: 'text-blue-600',
-    },
-    {
-      to: '/tools/code-explainer',
-      icon: BookOpen,
-      iconBg: 'bg-purple-50 dark:bg-purple-900/30',
-      iconBgHover: 'group-hover:bg-purple-100 dark:group-hover:bg-purple-900/50',
-      iconColor: 'text-purple-600',
-      borderHover: 'hover:border-purple-300 dark:hover:border-purple-700',
-      title: 'AI Code Explainer',
-      desc: 'Paste any code and get a line-by-line explanation with bug checks.',
-      cta: 'Explain code',
-      ctaColor: 'text-purple-600',
-    },
-  ];
-
-  // Expanded skills
-
-  const faqSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: 'What is MonsterX AI?',
-        acceptedAnswer: { '@type': 'Answer', text: 'MonsterX AI is an advanced AI assistant with persistent memory, a coding agent, and tools for debugging Python errors and generating regex.' }
-      },
-      {
-        '@type': 'Question',
-        name: 'Is MonsterX AI free to use?',
-        acceptedAnswer: { '@type': 'Answer', text: 'Yes, MonsterX AI offers a free tier with 30 messages per day. No credit card is required.' }
-      },
-      {
-        '@type': 'Question',
-        name: 'How is this different from ChatGPT?',
-        acceptedAnswer: { '@type': 'Answer', text: 'MonsterX AI has persistent memory across conversations, meaning it remembers your project context. ChatGPT forgets unless you re-paste context.' }
-      }
-    ]
-  };
-
-  const skills = [
-    {
-      icon: Brain,
-      title: 'Real AI Memory',
-      desc: 'Remembers your name, projects, code, and context across every chat — not just the last conversation.',
-    },
-    {
-      icon: Code,
-      title: 'Coding Agent',
-      desc: 'Writes, debugs, and explains code in Python, JavaScript, React, and more. With syntax highlighting and one-click copy.',
-    },
-    {
-      icon: PenTool,
-      title: 'Writing & Content',
-      desc: 'Drafts emails, blogs, and social posts. Edits for tone, grammar, and clarity in seconds.',
-    },
-    {
-      icon: Globe,
-      title: 'Web Design & Dev',
-      desc: 'Generates HTML, CSS, and Tailwind layouts. Prototypes UIs and fixes responsive design bugs.',
-    },
-    {
-      icon: Search,
-      title: 'Deep Research',
-      desc: 'Multi-source search for complex questions. Get thorough answers and summaries, not just links.',
-    },
-    {
-      icon: ImageIcon,
-      title: 'Image Vision',
-      desc: 'Upload screenshots, charts, or photos. The AI analyzes them and answers questions about what it sees.',
-    },
-  ];
 
   return (
     <>
@@ -131,7 +128,8 @@ const Home: React.FC = () => {
         <header className="border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <Link to="/home" className="flex items-center gap-2.5">
-              <img src="/favicon-192.png" alt="MonsterX AI - Advanced AI Chat Assistant Logo" className="w-9 h-9 rounded-lg" />
+              {/* 🚀 CLS FIX: Added explicit width and height to image */}
+              <img src="/favicon-192.png" alt="MonsterX AI Logo" width={36} height={36} className="w-9 h-9 rounded-lg" />
               <div>
                 <div className="font-bold text-slate-900 dark:text-white text-sm leading-tight">MonsterX AI</div>
                 <div className="text-xs text-slate-500 leading-tight">by Xone AI</div>
@@ -153,7 +151,6 @@ const Home: React.FC = () => {
 
             {/* Right actions */}
             <div className="flex items-center gap-3">
-              {/* Desktop Login (Only Login) */}
               <Link to="/login" className="hidden md:block text-sm font-medium text-slate-700 dark:text-slate-300 hover:text-emerald-600 transition px-2 py-2">
                 Log in
               </Link>
@@ -169,7 +166,6 @@ const Home: React.FC = () => {
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
-                aria-label="Open mobile menu"
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileMenuOpen}
               >
@@ -193,7 +189,6 @@ const Home: React.FC = () => {
                   </Link>
                 ))}
                 
-                {/* Mobile Login/Open Chat Actions */}
                 <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-2">
                   <button
                     onClick={() => { setMobileMenuOpen(false); navigate('/chat'); }}
@@ -214,10 +209,9 @@ const Home: React.FC = () => {
           )}
         </header>
 
-        {/* Hero — Split layout, CSS mockup, no gradients */}
+        {/* Hero */}
         <section className="max-w-6xl mx-auto px-6 py-12 md:py-20">
           <div className="grid md:grid-cols-2 gap-10 items-center">
-            {/* Left: Text */}
             <div>
               <div className="inline-flex items-center gap-2 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-medium px-3 py-1 rounded-full mb-5">
                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
@@ -254,7 +248,8 @@ const Home: React.FC = () => {
             </div>
 
             {/* Right: Premium CSS Mockup */}
-            <div className="relative" style={{ contentVisibility: "auto", containIntrinsicSize: "300px" }}>
+            {/* 🚀 CLS FIX: Removed the incorrect inline style and added proper height */}
+            <div className="relative min-h-[420px] md:min-h-[480px]">
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl bg-white dark:bg-slate-900">
                 <div className="bg-slate-50 dark:bg-slate-800/80 px-4 py-3 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700">
                   <div className="w-3 h-3 rounded-full bg-red-400"></div>
@@ -263,13 +258,11 @@ const Home: React.FC = () => {
                   <span className="ml-2 text-xs font-medium text-slate-500">MonsterX AI</span>
                 </div>
                 <div className="p-6 space-y-5">
-                  {/* User Message */}
                   <div className="flex justify-end">
                     <div className="bg-emerald-600 text-white text-sm px-4 py-2.5 rounded-2xl rounded-tr-sm max-w-[85%] shadow-sm">
                       Build a responsive navbar in React with Tailwind
                     </div>
                   </div>
-                  {/* AI Message */}
                   <div className="flex gap-3">
                     <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 flex items-center justify-center flex-shrink-0">
                       <Sparkles size={16} className="text-emerald-600" />
@@ -333,7 +326,7 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* Skills Grid — 6 skills */}
+        {/* Skills Grid */}
         <section className="max-w-6xl mx-auto px-6 py-16 md:py-24">
           <div className="max-w-2xl mb-12">
             <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-3">
@@ -357,7 +350,7 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* Free AI Tools — 3 cards */}
+        {/* Free AI Tools */}
         <section className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20">
           <div className="max-w-6xl mx-auto px-6 py-16 md:py-20">
             <div className="text-center mb-10 max-w-2xl mx-auto">
@@ -390,7 +383,7 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* Internal Linking to Comparison Pages */}
+        {/* Internal Linking */}
         <section className="max-w-6xl mx-auto px-6 py-8">
           <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center">
             <p className="text-slate-700 dark:text-slate-300 mb-3 text-sm">
@@ -486,7 +479,7 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-        {/* Simple CTA */}
+        {/* CTA */}
         <section className="border-t border-slate-200 dark:border-slate-800">
           <div className="max-w-3xl mx-auto px-6 py-16 md:py-20 text-center">
             <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">
@@ -504,8 +497,7 @@ const Home: React.FC = () => {
           </div>
         </section>
 
-
-        {/* Long-form SEO Content to fix Low Word Count */}
+        {/* SEO Content */}
         <section className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
           <div className="max-w-4xl mx-auto px-6 py-16 md:py-20">
             <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6 text-center">
