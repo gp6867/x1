@@ -169,6 +169,7 @@ const Home: React.FC = () => {
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+                aria-label="Open mobile menu"
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileMenuOpen}
               >
@@ -253,7 +254,7 @@ const Home: React.FC = () => {
             </div>
 
             {/* Right: Premium CSS Mockup */}
-            <div className="relative">
+            <div className="relative" style={{ contentVisibility: "auto", containIntrinsicSize: "300px" }}>
               <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xl bg-white dark:bg-slate-900">
                 <div className="bg-slate-50 dark:bg-slate-800/80 px-4 py-3 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700">
                   <div className="w-3 h-3 rounded-full bg-red-400"></div>

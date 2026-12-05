@@ -35,7 +35,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
         
         {/* ✅ Menu button sirf logged-in users ke liye (Guest ke liye hide) */}
         {!showHomeButton && (
-          <button className="mobile-menu-btn" onClick={onMenuClick}>
+          <button className="mobile-menu-btn" onClick={onMenuClick} aria-label="Open menu">
             <Menu size={20} />
           </button>
         )}
@@ -88,7 +88,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
       </div>
       
       <div className="header-right">
-        <button className="theme-toggle" onClick={onThemeToggle}>
+        <button className="theme-toggle" onClick={onThemeToggle} aria-label="Toggle theme">
           {isDarkMode ? <Sun size={20} /> : <Moon size={20} />}
         </button>
       </div>
