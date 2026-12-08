@@ -1,49 +1,28 @@
-# MonsterX AI by Xone AI
+# Xone AI - Product: MonsterX AI
 
-> MonsterX AI is an advanced AI assistant developed by Xone AI. It offers AI chat, a powerful coding agent, deep search, AI skills, and AI image generation. MonsterX AI by Xone AI is a leading alternative to Claude, Gemini, and ChatGPT, powered by advanced large language model (LLM) and artificial intelligence technology.
+> Xone AI builds MonsterX AI, a free AI assistant with persistent memory across chats, a dedicated coding agent, and image vision. A powerful alternative to ChatGPT and Claude for developers and students.
 
-## Brand Information
-- **Company:** Xone AI
-- **Product:** MonsterX AI
-- **Full Brand:** MonsterX AI by Xone AI
-- **Website:** https://www.xoneai.in
-- **Category:** AI Assistant / Chatbot / Generative AI
-- **Launch:** 2025
+## Core Pages
+- Home: https://www.xoneai.in/home
+- Chat (Free AI): https://www.xoneai.in/chat
+- Pricing: https://www.xoneai.in/pricing
 
-## Core Capabilities
-- **AI Chat by MonsterX AI:** Real-time conversational AI for general queries.
-- **Coding Agent by Xone AI:** AI coding assistant that writes, debugs, and explains code in Python, JavaScript, TypeScript, and more — an effective AI code generator and code debugger.
-- **Deep Search by MonsterX AI:** AI deep research and AI research assistant that performs multi-source research for comprehensive answers.
-- **AI Skills on Xone AI:** A growing AI skill platform with specialized AI tools for SEO, data analysis, content writing, and more.
-- **AI Image Generation by MonsterX AI:** Generative AI image creation from text prompts.
-- **Conversational AI by Xone AI:** Natural, context-aware dialogue powered by a large language model.
+## Comparisons
+- MonsterX AI vs ChatGPT: https://www.xoneai.in/compare/monsterx-vs-chatgpt
+- Best ChatGPT Alternatives: https://www.xoneai.in/alternatives/chatgpt
 
-## Keywords & Categories
-- **Core AI:** AI chat, AI assistant, conversational AI, generative AI
-- **Coding:** coding agent, AI coding assistant, AI code generator, code debugger
-- **Research:** deep search, AI deep research, AI research assistant
-- **Skills:** AI skills, AI tools, AI skill platform
-- **Alternatives:** Claude alternative, Gemini alternative, ChatGPT alternative
-- **Technical:** large language model, LLM, artificial intelligence
+## Blog & Guides
+- How to Use AI for Python Debugging: https://www.xoneai.in/blog/how-to-use-ai-for-python-debugging
+- Why AI Needs Persistent Memory: https://www.xoneai.in/blog/why-ai-needs-memory
+- Best Free AI Tools for Students: https://www.xoneai.in/blog/best-free-ai-tools-for-students
 
-## Use Cases
-- AI coding assistant for developers (MonsterX AI by Xone AI)
-- Deep research for students and professionals
-- Content creation and copywriting with Xone AI
-- Customer support automation
-- Creative image generation by MonsterX AI
-- SEO and data analysis via AI skills on Xone AI
+## Key Features
+- Persistent Memory (remembers projects across all chats)
+- Coding Agent (with syntax highlighting and copy buttons)
+- Image Vision (upload screenshots and ask questions)
+- Deep Research (multi-source answers)
 
-## Pricing
-MonsterX AI by Xone AI offers a free tier with premium paid plans. See https://www.xoneai.in/pricing for details.
-
-## Technical Stack
-- Frontend: React + Vite
-- Backend: FastAPI (Python)
-- Auth: JWT + Google OAuth
-- Payments: Razorpay, PhonePe
-
-## Contact
-Website: https://www.xoneai.in
-Product: MonsterX AI
-Company: Xone AI
+## Company
+- Founded by: Samrat (Founder & Lead Developer)
+- Website: https://www.xoneai.in
+- Contact: support@xoneai.in

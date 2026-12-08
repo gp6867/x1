@@ -8,13 +8,18 @@ export default defineConfig({
     cssMinify: true,
     rollupOptions: {
       output: {
-        manualChunks: {
-          // Core React stuff (needed immediately)
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          // Heavy libraries (load these only when needed)
-          markdown: ['react-markdown', 'remark-gfm'],
-          syntax: ['react-syntax-highlighter'],
-          icons: ['lucide-react'],
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            // Heavy libraries: Load only when user visits a page that needs them
+            if (id.includes('react-syntax-highlighter')) return 'syntax';
+            if (id.includes('react-markdown') || id.includes('remark')) return 'markdown';
+            
+            // Core React: Load immediately
+            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) return 'vendor';
+            
+            // Everything else (like lucide-react) goes into vendor
+            return 'vendor';
+          }
         },
       },
     },

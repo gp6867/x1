@@ -1,0 +1,28 @@
+# Xone AI - Product: MonsterX AI
+
+> Xone AI builds MonsterX AI, a free AI assistant with persistent memory across chats, a dedicated coding agent, and image vision. A powerful alternative to ChatGPT and Claude for developers and students.
+
+## Core Pages
+- Home: https://www.xoneai.in/home
+- Chat (Free AI): https://www.xoneai.in/chat
+- Pricing: https://www.xoneai.in/pricing
+
+## Comparisons
+- MonsterX AI vs ChatGPT: https://www.xoneai.in/compare/monsterx-vs-chatgpt
+- Best ChatGPT Alternatives: https://www.xoneai.in/alternatives/chatgpt
+
+## Blog & Guides
+- How to Use AI for Python Debugging: https://www.xoneai.in/blog/how-to-use-ai-for-python-debugging
+- Why AI Needs Persistent Memory: https://www.xoneai.in/blog/why-ai-needs-memory
+- Best Free AI Tools for Students: https://www.xoneai.in/blog/best-free-ai-tools-for-students
+
+## Key Features
+- Persistent Memory (remembers projects across all chats)
+- Coding Agent (with syntax highlighting and copy buttons)
+- Image Vision (upload screenshots and ask questions)
+- Deep Research (multi-source answers)
+
+## Company
+- Founded by: Samrat (Founder & Lead Developer)
+- Website: https://www.xoneai.in
+- Contact: support@xoneai.in
