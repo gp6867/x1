@@ -48,7 +48,7 @@ const RegexExamplePage: React.FC = () => {
       <SEO
         title={example.metaTitle}
         description={example.metaDescription}
-        canonical={`https://www.xoneai.in/regex-examples/${example.slug}`}
+        canonical={`https://www.xoneai.in/regex-examples/${example.title.substring(0, 30)}...`}
         type="article"
         schema={[faqSchema]}
       />
@@ -67,7 +67,7 @@ const RegexExamplePage: React.FC = () => {
 
         <main className="max-w-3xl mx-auto px-6 py-12">
           <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
-            <span>Home</span> / <button onClick={() => navigate('/regex-examples')} className="hover:underline">Regex Examples</button> / <span className="text-slate-900 dark:text-white">{example.slug}</span>
+            <span>Home</span> / <button onClick={() => navigate('/regex-examples')} className="hover:underline">Regex Examples</button> / <span className="text-slate-900 dark:text-white">{example.title.substring(0, 30)}...</span>
           </nav>
 
           <div className="mb-8">
@@ -112,7 +112,7 @@ const RegexExamplePage: React.FC = () => {
             toolType="regex"
             toolName="AI Regex Generator"
             toolLink="/tools/regex-generator"
-            promptPrefix="Explain this regex pattern and give me a use case:"
+            promptPrefix="Explain this regex pattern and how to modify it:"
             description="Need to modify this pattern or generate a new one? Edit the regex below and let our AI help."
             placeholder="Describe what you want to match..."
           />
@@ -150,18 +150,7 @@ const RegexExamplePage: React.FC = () => {
             </div>
           </section>
 
-          <section className="mb-10">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
-              <Search size={18} /> Related Search Terms
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {example.searchKeywords.map((keyword, i) => (
-                <span key={i} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-lg text-xs">
-                  {keyword}
-                </span>
-              ))}
-            </div>
-          </section>
+          
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Related Regex Patterns</h2>
@@ -175,7 +164,7 @@ const RegexExamplePage: React.FC = () => {
                     onClick={() => navigate(`/regex-examples/${relSlug}`)}
                     className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition text-xs font-medium"
                   >
-                    {rel.slug}
+                    {rel.title}
                   </button>
                 );
               })}

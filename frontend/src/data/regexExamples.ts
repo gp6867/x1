@@ -17,7 +17,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'email-validation',
     title: "Email Validation Regex (JavaScript & Python)",
-    pattern: `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$`,
+    pattern: `^[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$`,
     metaTitle: "Email Validation Regex — JavaScript, Python, PHP",
     metaDescription: "The best regex for email validation. Works in JavaScript, Python, PHP, and HTML5. Includes code examples and explanation.",
     shortAnswer: "This regex validates standard email addresses. It ensures there is text before and after the @ symbol, and requires a valid domain extension (like .com or .org).",
@@ -51,7 +51,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'phone-number-us',
     title: "US Phone Number Regex (10 Digits)",
-    pattern: `^\\(?([0-9]{3})\\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})$`,
+    pattern: `^(?:\\([2-9]\\d{2}\\)\\s?|[2-9]\\d{2}[-.\\s]?)[2-9]\\d{2}[-.\\s]?\\d{4}$`,
     metaTitle: "US Phone Number Regex — Accepts (555) 123-4567",
     metaDescription: "Regex for US phone numbers. Supports formats like 555-123-4567, (555) 123-4567, and 5551234567.",
     shortAnswer: "This regex matches standard 10-digit US phone numbers. It allows optional parentheses around the area code, and optional dashes, dots, or spaces as separators.",
@@ -184,7 +184,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'indian-mobile-number',
     title: "Regex for Indian Mobile Number (+91, 10 Digits)",
-    pattern: `^(\+91[\-\s]?)?[0]?(91)?[6789]\d{9}$`,
+    pattern: `^(?:(?:\\+|00)?91[\\s-]?|0)?[6-9]\\d{9}$`,
     metaTitle: "Indian Mobile Number Regex: Validate +91 and 10 Digits",
     metaDescription: "Working regex to validate Indian mobile numbers with or without +91 or 0. Examples in JavaScript, Python and PHP, with edge cases.",
     shortAnswer: "This regex validates standard 10-digit Indian mobile numbers. It allows an optional +91 or 0 prefix and ensures the number starts with 6, 7, 8, or 9.",
@@ -218,7 +218,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'gstin-india',
     title: "Regex for GSTIN Number (India GST Validation)",
-    pattern: `^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$`,
+    pattern: `^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`,
     metaTitle: "GSTIN Regex: Validate the 15-Character GST Number Format",
     metaDescription: "Regex to check the format of a 15-character GSTIN. JavaScript and Python examples, and why a regex cannot confirm that a GSTIN is registered.",
     shortAnswer: "This regex validates the 15-character GSTIN format: 2 digits (state code), 10-character PAN, 1 entity code, 'Z' by default, and 1 checksum character.",
@@ -286,7 +286,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'digits-only',
     title: "Regex for Digits Only (Numbers Only Pattern)",
-    pattern: `^\d+$`,
+    pattern: `^\\d+$`,
     metaTitle: "Regex for Digits Only: ^\d+$ and Useful Variants",
     metaDescription: "Regex to match digits only. See variants for decimals, negative numbers, fixed length and empty input in JavaScript and Python.",
     shortAnswer: "This regex matches strings that contain only digits (0-9) and nothing else. It requires at least one digit.",
@@ -303,7 +303,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'date-format-dd-mm-yyyy',
     title: "Regex for Date Format dd/mm/yyyy",
-    pattern: `^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$`,
+    pattern: `^(0[1-9]|[12][0-9]|3[01])\\/(0[1-9]|1[0-2])\\/\\d{4}$`,
     metaTitle: "Regex for dd/mm/yyyy Date Format (with Examples)",
     metaDescription: "Regex to validate dd/mm/yyyy dates with JavaScript and Python examples. Learn why a regex alone can't catch invalid dates like 31/02/2024.",
     shortAnswer: "This regex validates the structure of a dd/mm/yyyy date. It ensures the day is 01-31, the month is 01-12, and the year is 4 digits.",
@@ -320,7 +320,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'email-validation-python',
     title: "Email Validation Regex in Python (re Module Examples)",
-    pattern: `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`,
+    pattern: `^[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$`,
     metaTitle: "Python Email Regex: Validate Emails with the re Module",
     metaDescription: "Working Python regex to validate email addresses with the re module. Examples, edge cases and why you should still confirm by sending a verification email.",
     shortAnswer: "This is the standard email regex adapted for Python's `re` module. It validates the basic structure of an email address.",

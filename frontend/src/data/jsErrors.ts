@@ -311,7 +311,8 @@ export const jsErrors: JsError[] = [
     ],
     faqs: [
       { q: "What is hydration?", a: "Hydration is the process where React attaches event listeners to the server-rendered HTML to make it interactive." },
-      { q: "How to fix a hydration mismatch with dates?", a: "Render the date inside a useEffect, or use a library like `next/dynamic` with `ssr: false`." }
+      { q: "How do I fix a hydration mismatch with dates?", a: "Render the date inside a useEffect, or use a library like `next/dynamic` with `ssr: false`." },
+      { q: "Why does it fail due to browser extensions?", a: "Extensions like Grammarly or Dark Reader modify the HTML before React hydrates. Add `suppressHydrationWarning` to the html/body tag or test in incognito." }
     ],
     related: ['objects-are-not-valid-as-a-react-child', 'typeerror-cannot-read-properties-of-undefined'],
     searchKeywords: ["hydration failed", "next js hydration error", "react ui mismatch"]

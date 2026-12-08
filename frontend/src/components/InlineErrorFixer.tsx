@@ -20,7 +20,7 @@ const InlineErrorFixer: React.FC<InlineErrorFixerProps> = ({
   toolName, 
   toolLink, 
   promptPrefix,
-  description = 'Edit the traceback below if needed, then let our AI suggest a fix without leaving this page.',
+  description = 'Edit the code below if needed, then let our AI suggest a fix without leaving this page.',
   placeholder = 'Paste your code or error here...'
 }) => {
   const [text, setText] = useState(initialText);
@@ -59,7 +59,7 @@ const InlineErrorFixer: React.FC<InlineErrorFixerProps> = ({
     <div className="bg-slate-50 dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm mb-10 min-h-[450px]">
       <div className="flex items-center justify-between mb-3">
         <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
-          🛠️ Fix it right here with {toolName}
+          Fix it right here with {toolName}
         </h3>
       </div>
       <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">

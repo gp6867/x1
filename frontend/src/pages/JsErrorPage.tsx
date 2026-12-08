@@ -60,7 +60,7 @@ const JsErrorPage: React.FC = () => {
       <SEO
         title={error.metaTitle}
         description={error.metaDescription}
-        canonical={`https://www.xoneai.in/js-errors/${error.slug}`}
+        canonical={`https://www.xoneai.in/js-errors/${error.title.substring(0, 30)}...`}
         type="article"
         schema={[faqSchema, howToSchema]}
       />
@@ -79,7 +79,7 @@ const JsErrorPage: React.FC = () => {
 
         <main className="max-w-3xl mx-auto px-6 py-12">
           <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
-            <span>Home</span> / <span>JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.slug}</span>
+            <span>Home</span> / <span>JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.title.substring(0, 30)}...</span>
           </nav>
 
           <div className="mb-8">
@@ -109,11 +109,11 @@ const JsErrorPage: React.FC = () => {
 
           {/* Inline Tool Box */}
           <InlineErrorFixer 
-            initialText={error.exactMessage}
+            initialText={error.badCode || error.exactMessage}
             toolType="js"
-            toolName="AI Code Explainer"
+            toolName="Code Explainer"
             toolLink="/tools/code-explainer"
-            promptPrefix="Fix this JavaScript error and explain the cause briefly:"
+            promptPrefix="Fix this JavaScript error and explain the cause:"
           />
 
           {/* Live Selector Tester - Only for DOMException */}
@@ -163,18 +163,7 @@ const JsErrorPage: React.FC = () => {
             </div>
           </section>
 
-          <section className="mb-10">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
-              <Search size={18} /> Related Search Terms
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {error.searchKeywords?.map((keyword, i) => (
-                <span key={i} className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-lg text-xs">
-                  {keyword}
-                </span>
-              ))}
-            </div>
-          </section>
+          
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Related JS errors</h2>
@@ -188,7 +177,7 @@ const JsErrorPage: React.FC = () => {
                     onClick={() => navigate(`/js-errors/${relSlug}`)}
                     className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition text-xs font-medium"
                   >
-                    {rel.slug}
+                    {rel.title}
                   </button>
                 );
               })}

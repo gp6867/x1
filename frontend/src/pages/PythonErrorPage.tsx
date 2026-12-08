@@ -59,7 +59,7 @@ const PythonErrorPage: React.FC = () => {
       <SEO
         title={error.metaTitle}
         description={error.metaDescription}
-        canonical={`https://www.xoneai.in/python-errors/${error.slug}`}
+        canonical={`https://www.xoneai.in/python-errors/${error.title.substring(0, 30)}...`}
         type="article"
         schema={[faqSchema, howToSchema]}
       />
@@ -78,7 +78,7 @@ const PythonErrorPage: React.FC = () => {
 
         <main className="max-w-3xl mx-auto px-6 py-12">
           <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
-            <span>Home</span> / <button onClick={() => navigate('/python-errors')} className="hover:underline">Python Errors</button> / <span className="text-slate-900 dark:text-white">{error.slug}</span>
+            <span>Home</span> / <button onClick={() => navigate('/python-errors')} className="hover:underline">Python Errors</button> / <span className="text-slate-900 dark:text-white">{error.title.substring(0, 30)}...</span>
           </nav>
 
           <div className="mb-8">
@@ -101,11 +101,11 @@ const PythonErrorPage: React.FC = () => {
           </div>
 
           <InlineErrorFixer 
-            initialText={error.exactMessage}
+            initialText={error.badCode || error.exactMessage}
             toolType="python"
             toolName="Python Error Fixer"
             toolLink="/tools/python-error-fixer"
-            promptPrefix="Fix this Python error and explain briefly:"
+            promptPrefix="Fix this Python error and explain the solution:"
           />
 
           <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-4 mb-8">
@@ -169,7 +169,7 @@ const PythonErrorPage: React.FC = () => {
                     onClick={() => navigate(`/python-errors/${relSlug}`)}
                     className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition text-xs font-medium"
                   >
-                    {rel.slug}
+                    {rel.title}
                   </button>
                 );
               })}
