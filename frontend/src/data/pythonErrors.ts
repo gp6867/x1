@@ -339,5 +339,343 @@ export const pythonErrors: PythonError[] = [
     ],
     related: ['attributeerror-nonetype-object-has-no-attribute', 'indexerror-list-index-out-of-range'],
     searchKeywords: ["nonetype object has no attribute group", "python regex match none", "re.search group error"]
+  },
+
+  {
+    slug: 'modulenotfounderror-no-module-named-cv2',
+    title: "ModuleNotFoundError: No module named 'cv2' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'cv2'`,
+    metaTitle: "No module named 'cv2': Fix with pip install opencv-python",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'cv2'. The package is opencv-python, not cv2. Install it with pip and check your virtualenv and interpreter.",
+    shortAnswer: "This error happens because the Python package for OpenCV is named 'opencv-python', not 'cv2'. To fix it, run `pip install opencv-python` and ensure you are using the correct Python environment.",
+    cause: "When you run `pip install cv2`, pip looks for a package named exactly 'cv2'. However, the official OpenCV package on PyPI is registered as 'opencv-python', which provides the `cv2` module when imported in Python.",
+    badCode: `# Wrong installation command in terminal\npip install cv2\n\n# This results in:\n# ERROR: Could not find a version that satisfies the requirement cv2`,
+    goodCode: `# Correct installation command\npip install opencv-python\n\n# In your Python code, import it as cv2:\nimport cv2\nprint(cv2.__version__)`,
+    steps: [
+      "Uninstall the wrong package if you somehow installed a fake one: pip uninstall cv2",
+      "Install the official package: pip install opencv-python",
+      "If you need GUI features (like cv2.imshow), install the full version: pip install opencv-contrib-python",
+      "Ensure your IDE (like VS Code or PyCharm) is using the same virtual environment where you installed the package"
+    ],
+    faqs: [
+      { q: "Why does 'import cv2' work but 'pip install cv2' fails?", a: "The import name (cv2) and the package name on PyPI (opencv-python) are different. Python finds the cv2 module inside the opencv-python package." },
+      { q: "I installed opencv-python but still get the error in Jupyter Notebook.", a: "Jupyter often uses a different Python kernel than your terminal. Run `!pip install opencv-python` directly inside a notebook cell to fix it." },
+      { q: "What is the difference between opencv-python and opencv-contrib-python?", a: "opencv-python includes the main modules. opencv-contrib-python includes extra modules (like patented algorithms and SIFT/SURF) but is slightly heavier." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'modulenotfounderror-no-module-named-sklearn'],
+    searchKeywords: ["no module named cv2", "pip install cv2 error", "opencv python import error", "cv2 module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-sklearn',
+    title: "ModuleNotFoundError: No module named 'sklearn' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'sklearn'`,
+    metaTitle: "No module named 'sklearn': Fix with pip install scikit-learn",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'sklearn'. Install scikit-learn, not sklearn, and make sure pip uses the same Python as your project.",
+    shortAnswer: "This error occurs because the package name is 'scikit-learn', not 'sklearn'. The import name is `sklearn`, but to install it, you must run `pip install scikit-learn`.",
+    cause: "Similar to cv2, scikit-learn uses a different package name for installation. Running `pip install sklearn` installs a deprecated dummy package, which does not contain the actual machine learning algorithms.",
+    badCode: `# Wrong installation command\npip install sklearn\n\n# This installs a dummy package and raises a DeprecationWarning.`,
+    goodCode: `# Correct installation command\npip install scikit-learn\n\n# In Python, import it like this:\nfrom sklearn.ensemble import RandomForestClassifier`,
+    steps: [
+      "Uninstall the dummy package: pip uninstall sklearn",
+      "Install the real package: pip install scikit-learn",
+      "Verify the installation: python -c \"import sklearn; print(sklearn.__version__)\"",
+      "If using Anaconda, use: conda install scikit-learn"
+    ],
+    faqs: [
+      { q: "Why did pip install sklearn give a warning?", a: "The 'sklearn' package on PyPI is a deprecated stub. The maintainers created it to tell users to install 'scikit-learn' instead." },
+      { q: "How do I know if scikit-learn is installed?", a: "Run `pip show scikit-learn` in your terminal. It will show the version and location of the package." },
+      { q: "Does scikit-learn require NumPy?", a: "Yes, scikit-learn heavily depends on NumPy and SciPy. When you install scikit-learn, pip will automatically install these dependencies." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'modulenotfounderror-no-module-named-pandas'],
+    searchKeywords: ["no module named sklearn", "pip install scikit-learn", "sklearn module not found", "python machine learning error"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-pil',
+    title: "ModuleNotFoundError: No module named 'PIL' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'PIL'`,
+    metaTitle: "No module named 'PIL': Fix with pip install pillow",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'PIL'. PIL is provided by the Pillow package. Install it with pip and verify your Python environment.",
+    shortAnswer: "PIL (Python Imaging Library) is an old, unmaintained library. It has been replaced by 'Pillow'. To fix this, run `pip install Pillow` and continue importing it as `PIL`.",
+    cause: "Pillow is a fork of PIL that is actively maintained. Even though you install 'Pillow', you still use the import statement `from PIL import Image` to use it.",
+    badCode: `# Wrong installation\npip install PIL\n# Raises: Could not find a version that satisfies the requirement PIL`,
+    goodCode: `# Correct installation\npip install Pillow\n\n# Import remains the same:\nfrom PIL import Image\nimg = Image.open('photo.jpg')`,
+    steps: [
+      "Install the Pillow package: pip install Pillow",
+      "If you have an old PIL installed, uninstall it first: pip uninstall PIL",
+      "Check if you are using the right Python version (Pillow supports Python 3.8+)",
+      "In Jupyter, remember to restart the kernel after installing"
+    ],
+    faqs: [
+      { q: "Is Pillow the same as PIL?", a: "Pillow is a modern, maintained fork of PIL. It provides the same basic functionality but supports newer Python versions and image formats." },
+      { q: "Why do I still import 'PIL'?", a: "The maintainers kept the module name 'PIL' for backward compatibility, so old code wouldn't break when they created Pillow." },
+      { q: "What if I get a 'decoder jpeg not available' error?", a: "You might need to install system-level JPEG libraries first. On Ubuntu: `sudo apt-get install libjpeg-dev zlib1g-dev`." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'modulenotfounderror-no-module-named-tensorflow'],
+    searchKeywords: ["no module named PIL", "pip install pillow", "python image library error", "PIL module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-yaml',
+    title: "ModuleNotFoundError: No module named 'yaml' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'yaml'`,
+    metaTitle: "No module named 'yaml': Fix with pip install pyyaml",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'yaml'. Install PyYAML with pip and learn why the import name and the package name are different.",
+    shortAnswer: "The import name is 'yaml', but the package name on PyPI is 'PyYAML'. To fix this, run `pip install PyYAML`.",
+    cause: "Python uses case-sensitive naming. The package is distributed as 'PyYAML', but once installed, it exposes the 'yaml' module. Running `pip install yaml` might install an unrelated package.",
+    badCode: `# Wrong installation\npip install yaml\n# Might install a different, unrelated package`,
+    goodCode: `# Correct installation\npip install PyYAML\n\n# Import:\nimport yaml\n\ndata = yaml.safe_load("key: value")`,
+    steps: [
+      "Uninstall the wrong package: pip uninstall yaml",
+      "Install PyYAML: pip install PyYAML",
+      "Use `yaml.safe_load()` instead of `yaml.load()` for security",
+      "If you are using a virtualenv, ensure it is activated"
+    ],
+    faqs: [
+      { q: "Why is it called PyYAML?", a: "It stands for Python YAML. The 'Py' prefix is a common convention for Python wrappers around C libraries." },
+      { q: "What is the difference between yaml.load and yaml.safe_load?", a: "yaml.load can execute arbitrary code if the YAML contains malicious tags. safe_load only parses basic data types." },
+      { q: "Does PyYAML support Python 3.12?", a: "Yes, the latest versions of PyYAML support Python 3.8 through 3.12." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'modulenotfounderror-no-module-named-requests'],
+    searchKeywords: ["no module named yaml", "pip install pyyaml", "python yaml import error", "yaml module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-bs4',
+    title: "ModuleNotFoundError: No module named 'bs4' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'bs4'`,
+    metaTitle: "No module named 'bs4': Fix with pip install beautifulsoup4",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'bs4'. Install beautifulsoup4 with pip and check that you are using the right Python environment.",
+    shortAnswer: "The module name is 'bs4', but the package name is 'beautifulsoup4'. Run `pip install beautifulsoup4` to fix it.",
+    cause: "Beautiful Soup 4 uses the package name 'beautifulsoup4' on PyPI to differentiate it from older versions. The import statement remains `from bs4 import BeautifulSoup`.",
+    badCode: `# Wrong installation\npip install bs4\n# Installs a dummy package`,
+    goodCode: `# Correct installation\npip install beautifulsoup4\n\n# Import:\nfrom bs4 import BeautifulSoup\n\nsoup = BeautifulSoup("<p>Hello</p>", "html.parser")`,
+    steps: [
+      "Install beautifulsoup4: pip install beautifulsoup4",
+      "If you need an HTML parser, install lxml or html5lib: pip install lxml",
+      "Uninstall any dummy bs4 package: pip uninstall bs4",
+      "Check your IDE's Python interpreter"
+    ],
+    faqs: [
+      { q: "Why did pip install bs4 not work?", a: "The official package is named beautifulsoup4. The bs4 package on PyPI is a placeholder." },
+      { q: "Do I need lxml?", a: "Not required, but lxml is much faster than the built-in html.parser. Install it with `pip install lxml`." },
+      { q: "How do I parse XML with BeautifulSoup?", a: "Pass 'xml' as the second argument: `BeautifulSoup(xml_string, 'xml')`. You will need lxml installed." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'modulenotfounderror-no-module-named-requests'],
+    searchKeywords: ["no module named bs4", "pip install beautifulsoup4", "beautifulsoup import error", "bs4 module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-pandas',
+    title: "ModuleNotFoundError: No module named 'pandas' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'pandas'`,
+    metaTitle: "No module named 'pandas': Fixes for pip, venv, Jupyter",
+    metaDescription: "ModuleNotFoundError: No module named 'pandas' means Python can't find it in the active environment. Fix it for pip, venv, Conda, VS Code and Jupyter.",
+    shortAnswer: "Pandas is not installed in the current Python environment. Run `pip install pandas` or `conda install pandas` if you use Anaconda.",
+    cause: "Pandas is a third-party library. If it is not installed in the exact Python environment your script is using, Python cannot find it.",
+    badCode: `import pandas as pd\n# ModuleNotFoundError: No module named 'pandas'`,
+    goodCode: `# Terminal:\npip install pandas\n\n# In Python:\nimport pandas as pd\nprint(pd.__version__)`,
+    steps: [
+      "Run `pip install pandas` in your terminal",
+      "If using Anaconda: `conda install pandas`",
+      "If using Jupyter: run `!pip install pandas` in a cell",
+      "Check that VS Code or PyCharm is using the correct interpreter"
+    ],
+    faqs: [
+      { q: "I installed pandas but it still fails in Jupyter.", a: "Jupyter may be using a different kernel. Run `import sys; sys.executable` to see which Python Jupyter uses." },
+      { q: "Does pandas work on Python 3.12?", a: "Yes, pandas 2.1+ supports Python 3.12. Make sure you are installing a recent version." },
+      { q: "Why is pandas so large?", a: "Pandas bundles many dependencies like NumPy and dateutil. It is a heavy but powerful data analysis library." }
+    ],
+    related: ['modulenotfounderror-no-module-named-numpy', 'modulenotfounderror-no-module-named'],
+    searchKeywords: ["no module named pandas", "pip install pandas", "python pandas error", "pandas module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-numpy',
+    title: "ModuleNotFoundError: No module named 'numpy' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'numpy'`,
+    metaTitle: "No module named 'numpy': Fixes for pip, venv, Jupyter",
+    metaDescription: "ModuleNotFoundError: No module named 'numpy' means it isn't installed in the Python you are running. Fix it for pip, venv, Conda, VS Code and Jupyter.",
+    shortAnswer: "NumPy is not installed in your current Python environment. Run `pip install numpy` to fix it.",
+    cause: "NumPy is a core library for scientific computing. Many other libraries like pandas and scikit-learn depend on it. If it is missing, Python throws a ModuleNotFoundError.",
+    badCode: `import numpy as np\n# ModuleNotFoundError: No module named 'numpy'`,
+    goodCode: `# Terminal:\npip install numpy\n\n# In Python:\nimport numpy as np\nprint(np.__version__)`,
+    steps: [
+      "Run `pip install numpy`",
+      "If using Anaconda: `conda install numpy`",
+      "For Jupyter: `!pip install numpy`",
+      "Check your IDE interpreter"
+    ],
+    faqs: [
+      { q: "Why does numpy fail to compile on Windows?", a: "You might need Microsoft C++ Build Tools. The easiest fix is to install a pre-built wheel: `pip install numpy` usually downloads one." },
+      { q: "Does numpy support Python 3.13?", a: "NumPy 2.1+ supports Python 3.13. Ensure you are using the latest version." },
+      { q: "What is numpy used for?", a: "NumPy provides fast multidimensional arrays and mathematical functions, forming the backbone of data science in Python." }
+    ],
+    related: ['modulenotfounderror-no-module-named-pandas', 'modulenotfounderror-no-module-named'],
+    searchKeywords: ["no module named numpy", "pip install numpy", "python numpy error", "numpy module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-requests',
+    title: "ModuleNotFoundError: No module named 'requests' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'requests'`,
+    metaTitle: "No module named 'requests': Fix with pip install requests",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'requests'. Install it with pip, and fix the common mismatch between pip and the Python you actually run.",
+    shortAnswer: "The 'requests' library is not installed. Run `pip install requests`.",
+    cause: "Requests is a third-party library, not part of the standard library. If you never installed it, or installed it in a different environment, Python cannot find it.",
+    badCode: `import requests\n# ModuleNotFoundError: No module named 'requests'`,
+    goodCode: `# Terminal:\npip install requests\n\n# In Python:\nimport requests\nresponse = requests.get("https://api.github.com")`,
+    steps: [
+      "Run `pip install requests`",
+      "If you get a permission error, try `pip install --user requests`",
+      "In Jupyter: `!pip install requests`",
+      "Verify: `python -c "import requests; print(requests.__version__)"`"
+    ],
+    faqs: [
+      { q: "Why does requests fail in VS Code?", a: "VS Code might be using a different Python interpreter than your terminal. Click the Python version in the bottom-right corner and select the correct one." },
+      { q: "Is requests part of the standard library?", a: "No. Python has `urllib`, but requests is a third-party package that is much easier to use." },
+      { q: "Why is requests so popular?", a: "It provides a simple, human-friendly API for making HTTP requests, handling JSON, sessions, and authentication." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'importerror-cannot-import-name'],
+    searchKeywords: ["no module named requests", "pip install requests", "python requests error", "requests module not found"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-torch',
+    title: "ModuleNotFoundError: No module named 'torch' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'torch'`,
+    metaTitle: "No module named 'torch': How to Install PyTorch and Fix It",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'torch'. Install PyTorch with the right pip command for your OS, Python version, and CPU or GPU setup.",
+    shortAnswer: "PyTorch is not installed. The correct command depends on your OS and whether you have a GPU. Visit pytorch.org to get the exact command.",
+    cause: "PyTorch is a large machine learning library. A plain `pip install torch` may fail or install the CPU-only version. You need the right wheel for your system.",
+    badCode: `# This might work, but it installs the CPU version\npip install torch`,
+    goodCode: `# For CPU only (Windows/Linux):\npip install torch torchvision torchaudio\n\n# For CUDA 12.1:\npip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121`,
+    steps: [
+      "Go to pytorch.org and use the official installation selector",
+      "Copy the command for your OS and CUDA version",
+      "Run it in your terminal",
+      "Verify: `python -c "import torch; print(torch.__version__)"`"
+    ],
+    faqs: [
+      { q: "Why is torch so large?", a: "PyTorch bundles CUDA libraries and many native extensions. The download can be several gigabytes." },
+      { q: "How do I check if my GPU is being used?", a: "Run `torch.cuda.is_available()` in Python. It returns True if a compatible GPU is found." },
+      { q: "Does PyTorch work on macOS?", a: "Yes. On Apple Silicon, use the MPS backend: `torch.device('mps')`." }
+    ],
+    related: ['modulenotfounderror-no-module-named-tensorflow', 'modulenotfounderror-no-module-named'],
+    searchKeywords: ["no module named torch", "install pytorch", "torch module not found", "pytorch import error"]
+  },
+  {
+    slug: 'modulenotfounderror-no-module-named-tensorflow',
+    title: "ModuleNotFoundError: No module named 'tensorflow' (Fix)",
+    exactMessage: `ModuleNotFoundError: No module named 'tensorflow'`,
+    metaTitle: "No module named 'tensorflow': Fix Install Errors",
+    metaDescription: "Fix ModuleNotFoundError: No module named 'tensorflow'. Install it with pip and check Python version compatibility and your active environment.",
+    shortAnswer: "TensorFlow is not installed, or you installed it in a different environment. Run `pip install tensorflow` and check Python version compatibility.",
+    cause: "TensorFlow is a heavy machine learning library with strict Python version requirements. If your Python version is too new or too old, pip may not find a compatible wheel.",
+    badCode: `import tensorflow as tf\n# ModuleNotFoundError: No module named 'tensorflow'`,
+    goodCode: `# Terminal:\npip install tensorflow\n\n# In Python:\nimport tensorflow as tf\nprint(tf.__version__)`,
+    steps: [
+      "Check your Python version: `python --version`",
+      "TensorFlow supports Python 3.9 to 3.12",
+      "Run `pip install tensorflow`",
+      "For GPU support, install `tensorflow[and-cuda]`"
+    ],
+    faqs: [
+      { q: "Why is tensorflow so large?", a: "TensorFlow bundles CUDA, cuDNN, and many native libraries. The download can exceed 500MB." },
+      { q: "Does TensorFlow work on Apple Silicon?", a: "Yes, use `tensorflow-macos` and `tensorflow-metal` for GPU acceleration." },
+      { q: "What is the difference between TensorFlow and Keras?", a: "Keras is a high-level API that runs on top of TensorFlow. It is included with TensorFlow 2.x." }
+    ],
+    related: ['modulenotfounderror-no-module-named-torch', 'modulenotfounderror-no-module-named'],
+    searchKeywords: ["no module named tensorflow", "pip install tensorflow", "tensorflow module not found", "tensorflow import error"]
+  },
+  {
+    slug: 'indexerror-tuple-index-out-of-range',
+    title: "IndexError: tuple index out of range (Fix)",
+    exactMessage: `IndexError: tuple index out of range`,
+    metaTitle: "IndexError: tuple index out of range - Causes and Fix",
+    metaDescription: "Fix IndexError: tuple index out of range. See why it happens with function return values and database rows, with working code and safe access patterns.",
+    shortAnswer: "A tuple has fewer elements than the index you are trying to access. Tuples are 0-indexed, so accessing index 2 on a tuple with 2 elements raises this error.",
+    cause: "This often happens when a function returns a tuple, but it returns fewer items than expected. For example, a DB query might return only one column instead of two.",
+    badCode: `t = (1, 2)\nprint(t[2])\n# IndexError: tuple index out of range`,
+    goodCode: `t = (1, 2)\nif len(t) > 2:\n    print(t[2])\n\n# Or safely check:\nprint(t[2] if len(t) > 2 else None)`,
+    steps: [
+      "Print the length of the tuple: `len(my_tuple)`",
+      "Check the function that returns the tuple. Does it always return the expected number of items?",
+      "Use indexing with a safe check or try/except",
+      "If unpacking, match the number of variables to the tuple length"
+    ],
+    faqs: [
+      { q: "Why does this happen with database rows?", a: "A database query might return no rows, and `fetchone()` returns None. Or it might return fewer columns than expected." },
+      { q: "How do I safely access a tuple index?", a: "Use `my_tuple[i] if i < len(my_tuple) else default`." },
+      { q: "What is the difference between tuple and list?", a: "Tuples are immutable (cannot be changed after creation). Lists are mutable." }
+    ],
+    related: ['indexerror-list-index-out-of-range', 'indexerror-string-index-out-of-range'],
+    searchKeywords: ["tuple index out of range", "python tuple error", "index error tuple", "tuple indexing error"]
+  },
+  {
+    slug: 'indexerror-string-index-out-of-range',
+    title: "IndexError: string index out of range (Fix)",
+    exactMessage: `IndexError: string index out of range`,
+    metaTitle: "IndexError: string index out of range - Causes and Fix",
+    metaDescription: "Fix IndexError: string index out of range. Learn the off-by-one and empty-string cases, with working code and safe ways to read characters.",
+    shortAnswer: "You are trying to access a character in a string using an index that is larger than the string's length. Strings are 0-indexed.",
+    cause: "This often happens in loops where the index goes one step too far (`<= len(s)` instead of `< len(s)`), or when trying to access the first character of an empty string.",
+    badCode: `s = "hello"\nprint(s[5])\n# IndexError: string index out of range`,
+    goodCode: `s = "hello"\nif len(s) > 5:\n    print(s[5])\n\n# Or use safe slicing:\nprint(s[5:6]) # Returns empty string`,
+    steps: [
+      "Print the string and its length before the error",
+      "Check for off-by-one errors in your loops",
+      "Use slicing instead of direct indexing for safe access",
+      "Check if the string is empty (`len(s) == 0`)"
+    ],
+    faqs: [
+      { q: "What is an off-by-one error?", a: "Using `<=` instead of `<` in a loop condition, causing the index to reach `len(s)` which is out of range." },
+      { q: "Why does it happen with empty strings?", a: "An empty string has length 0. Trying to access `s[0]` raises IndexError." },
+      { q: "How do I get the last character of a string safely?", a: "Use `s[-1]` which works for non-empty strings. Or `s[-1:]` which returns '' for empty strings." }
+    ],
+    related: ['indexerror-list-index-out-of-range', 'indexerror-tuple-index-out-of-range'],
+    searchKeywords: ["string index out of range", "python string error", "index error string", "string indexing error"]
+  },
+  {
+    slug: 'indexerror-list-assignment-index-out-of-range',
+    title: "IndexError: list assignment index out of range (Fix)",
+    exactMessage: `IndexError: list assignment index out of range`,
+    metaTitle: "IndexError: list assignment index out of range - Fix",
+    metaDescription: "Fix IndexError: list assignment index out of range. Learn why assigning to a missing index fails and when to use append(), insert() or a pre-sized list.",
+    shortAnswer: "You are trying to assign a value to an index that does not exist in the list. Lists do not auto-expand when you assign to an out-of-range index.",
+    cause: "Unlike dictionaries, lists require the index to already exist. If you want to add a new item, use `append()` or `insert()`. To assign to a specific index, the list must be long enough.",
+    badCode: `my_list = []\nmy_list[0] = "hello"\n# IndexError: list assignment index out of range`,
+    goodCode: `my_list = []\nmy_list.append("hello") # Add at the end\n\n# Or pre-size the list:\nmy_list = [None] * 5\nmy_list[0] = "hello"`,
+    steps: [
+      "Check the current length of the list",
+      "Use `.append()` to add items at the end",
+      "Use `.insert(index, value)` to insert at a specific position",
+      "Pre-size the list if you need random access assignments"
+    ],
+    faqs: [
+      { q: "How do I assign a value at index 5 of an empty list?", a: "You cannot do it directly. Pre-size the list: `my_list = [0] * 6` then `my_list[5] = value`." },
+      { q: "What is the difference between append and insert?", a: "`append` adds to the end. `insert(i, x)` inserts at index `i` and shifts other elements right." },
+      { q: "Can I use a dictionary instead?", a: "Yes, if you have sparse indexes (like 1, 100, 1000), a dictionary is much more memory-efficient." }
+    ],
+    related: ['indexerror-list-index-out-of-range', 'indexerror-tuple-index-out-of-range'],
+    searchKeywords: ["list assignment index out of range", "python list assignment error", "list index error", "python list assignment"]
+  },
+  {
+    slug: 'indexerror-single-positional-indexer-out-of-bounds',
+    title: "IndexError: single positional indexer is out-of-bounds (pandas)",
+    exactMessage: `IndexError: single positional indexer is out-of-bounds`,
+    metaTitle: "pandas IndexError: single positional indexer is out-of-bounds",
+    metaDescription: "Fix pandas IndexError: single positional indexer is out-of-bounds. Learn why iloc fails on empty or short DataFrames and how to check the length first.",
+    shortAnswer: "You are trying to access a row in a pandas DataFrame using `.iloc[]` with an index that is larger than the DataFrame's length.",
+    cause: "Pandas DataFrames are 0-indexed. If you have 5 rows, `.iloc[5]` will fail because the valid indexes are 0 to 4. If the DataFrame is empty, even `.iloc[0]` fails.",
+    badCode: `import pandas as pd\ndf = pd.DataFrame({'A': [1, 2, 3]})\nprint(df.iloc[3])\n# IndexError: single positional indexer is out-of-bounds`,
+    goodCode: `df = pd.DataFrame({'A': [1, 2, 3]})\nif len(df) > 3:\n    print(df.iloc[3])\n\n# Or check before access:\nprint(df.iloc[3] if len(df) > 3 else "Index out of range")`,
+    steps: [
+      "Check the DataFrame length: `len(df)`",
+      "Remember that `.iloc[]` is 0-indexed",
+      "Use `.iloc[-1]` to access the last row safely",
+      "If filtering, reset the index: `df = df.reset_index(drop=True)`"
+    ],
+    faqs: [
+      { q: "What is the difference between .loc and .iloc?", a: "`.loc[]` uses labels (index names). `.iloc[]` uses positional integer indexes." },
+      { q: "Why does it fail on an empty DataFrame?", a: "An empty DataFrame has 0 rows. Accessing any index raises IndexError." },
+      { q: "How do I get the first row safely?", a: "Use `df.iloc[0]` only if `len(df) > 0`. Or use `df.head(1)` which returns an empty DataFrame safely." }
+    ],
+    related: ['indexerror-list-index-out-of-range', 'valueerror-too-many-values-to-unpack'],
+    searchKeywords: ["single positional indexer is out-of-bounds", "pandas iloc error", "dataframe index error", "pandas index out of bounds"]
   }
+
 ];
