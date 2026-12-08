@@ -523,7 +523,7 @@ export const pythonErrors: PythonError[] = [
       "Run `pip install requests`",
       "If you get a permission error, try `pip install --user requests`",
       "In Jupyter: `!pip install requests`",
-      "Verify: `python -c "import requests; print(requests.__version__)"`"
+      'Verify: `python -c "import requests; print(requests.__version__)"`'
     ],
     faqs: [
       { q: "Why does requests fail in VS Code?", a: "VS Code might be using a different Python interpreter than your terminal. Click the Python version in the bottom-right corner and select the correct one." },
@@ -547,7 +547,7 @@ export const pythonErrors: PythonError[] = [
       "Go to pytorch.org and use the official installation selector",
       "Copy the command for your OS and CUDA version",
       "Run it in your terminal",
-      "Verify: `python -c "import torch; print(torch.__version__)"`"
+      'Verify: `python -c "import torch; print(torch.__version__)"`'
     ],
     faqs: [
       { q: "Why is torch so large?", a: "PyTorch bundles CUDA libraries and many native extensions. The download can be several gigabytes." },
@@ -676,6 +676,191 @@ export const pythonErrors: PythonError[] = [
     ],
     related: ['indexerror-list-index-out-of-range', 'valueerror-too-many-values-to-unpack'],
     searchKeywords: ["single positional indexer is out-of-bounds", "pandas iloc error", "dataframe index error", "pandas index out of bounds"]
+  },
+
+  {
+    slug: 'typeerror-nonetype-object-is-not-subscriptable',
+    title: "TypeError: 'NoneType' object is not subscriptable (Fix)",
+    exactMessage: `TypeError: 'NoneType' object is not subscriptable`,
+    metaTitle: "TypeError: 'NoneType' object is not subscriptable - Fix",
+    metaDescription: "Fix TypeError: 'NoneType' object is not subscriptable. Find which function returns None, add a check, and avoid the in-place method trap like list.sort().",
+    shortAnswer: "You are trying to access an index or key (like `x[0]` or `x['name']`) on a variable that is None. This usually happens when a function returns None unexpectedly.",
+    cause: "This happens because NoneType does not support indexing. A common trap is using `my_list = [3, 1, 2].sort()`. The sort() method modifies the list in-place and returns None, so `my_list` becomes None.",
+    badCode: `my_list = [3, 1, 2].sort()\nprint(my_list[0])\n# TypeError: 'NoneType' object is not subscriptable`,
+    goodCode: `my_list = [3, 1, 2]\nmy_list.sort()\nprint(my_list[0]) # Works!\n\n# Or use sorted() which returns a new list\nmy_sorted = sorted([3, 1, 2])`,
+    steps: [
+      "Find the line in the traceback and identify the variable causing the error.",
+      "Add a print(type(variable)) before the failing line to confirm it is None.",
+      "Check if you used an in-place method like .sort(), .append(), or .extend() incorrectly.",
+      "Check if a function is missing a return statement (it returns None by default)."
+    ],
+    faqs: [
+      { q: "What does 'subscriptable' mean?", a: "It means the object supports indexing using square brackets []. Lists, strings, and dictionaries are subscriptable. None is not." },
+      { q: "How do I check if a variable is None?", a: "Use `if my_var is None:` instead of `==` for accurate comparison." }
+    ],
+    related: ['attributeerror-nonetype-object-has-no-attribute', 'indexerror-list-index-out-of-range'],
+    searchKeywords: ["nonetype object is not subscriptable", "python none index error", "typeerror subscriptable"]
+  },
+  {
+    slug: 'typeerror-unsupported-operand-int-and-str',
+    title: "unsupported operand type(s) for +: 'int' and 'str' (Fix)",
+    exactMessage: `TypeError: unsupported operand type(s) for +: 'int' and 'str'`,
+    metaTitle: "unsupported operand type(s) for +: 'int' and 'str' - Fix",
+    metaDescription: "Fix TypeError: unsupported operand type(s) for +: 'int' and 'str'. Convert types with int() or str(), handle input() correctly, and use f-strings.",
+    shortAnswer: "You are trying to add an integer and a string using the + operator. Python cannot add different types directly.",
+    cause: "This often happens when taking user input with `input()`, which always returns a string. If you try to add it to an integer, Python raises this error.",
+    badCode: `age = input("Enter your age: ")\nnew_age = age + 5\n# TypeError: unsupported operand type(s) for +: 'int' and 'str'`,
+    goodCode: `age = int(input("Enter your age: "))\nnew_age = age + 5\n\n# Or use f-strings for concatenation:\nprint(f"Your age is {age}")`,
+    steps: [
+      "Wrap user input in `int()` or `float()` if you need a number.",
+      "If you want to concatenate, wrap the number in `str()`.",
+      "Use f-strings for easier formatting: `f'Score: {score}'`.",
+      "Check the variable types with `print(type(var))`."
+    ],
+    faqs: [
+      { q: "Why does input() return a string?", a: "Python treats all user input as text by default to prevent errors. You must explicitly convert it." },
+      { q: "What about the '-' operator?", a: "The '-' operator only works for numbers. If you try `string - string`, you will get a similar error." }
+    ],
+    related: ['typeerror-can-only-concatenate-str-not-int-to-str', 'valueerror-invalid-literal-for-int-with-base-10'],
+    searchKeywords: ["unsupported operand type", "int and str error", "python input error"]
+  },
+  {
+    slug: 'typeerror-list-indices-must-be-integers',
+    title: "TypeError: list indices must be integers or slices, not str",
+    exactMessage: `TypeError: list indices must be integers or slices, not str`,
+    metaTitle: "list indices must be integers or slices, not str - Fix",
+    metaDescription: "Fix TypeError: list indices must be integers or slices, not str. Learn when a list is being treated like a dictionary, with JSON and loop examples.",
+    shortAnswer: "You are trying to access a list item using a string key (like `my_list['name']`), but lists only accept integer indices (like `my_list[0]`).",
+    cause: "This usually happens when parsing JSON data. You might think you have a dictionary, but the JSON actually contains a list of dictionaries.",
+    badCode: `my_list = ["apple", "banana"]\nprint(my_list["name"])\n# TypeError: list indices must be integers or slices, not str`,
+    goodCode: `my_list = ["apple", "banana"]\nprint(my_list[0]) # Access by integer\n\n# If you have a dictionary:\nmy_dict = {"name": "apple"}\nprint(my_dict["name"])`,
+    steps: [
+      "Check the type of your variable: `print(type(my_var))`",
+      "If it's a list, access items using their integer position (0, 1, 2).",
+      "If you meant to use a dictionary, ensure you created it with curly braces `{}`.",
+      "If working with JSON, check if the data is a list of dictionaries."
+    ],
+    faqs: [
+      { q: "What is the difference between a list and a dictionary?", a: "Lists use integer indices `[0]` for ordered items. Dictionaries use keys `['key']` for unordered data." },
+      { q: "How do I access a key in a list of dictionaries?", a: "First access the dictionary by index, then the key: `my_list[0]['name']`." }
+    ],
+    related: ['keyerror', 'typeerror-unhashable-type-list'],
+    searchKeywords: ["list indices must be integers", "python list string index", "list indices error"]
+  },
+  {
+    slug: 'typeerror-unhashable-type-list',
+    title: "TypeError: unhashable type: 'list' (Fix)",
+    exactMessage: `TypeError: unhashable type: 'list'`,
+    metaTitle: "TypeError: unhashable type: 'list' - Causes and Fix",
+    metaDescription: "Fix TypeError: unhashable type: 'list'. Learn why lists can't be dict keys or set items and how to use tuples or frozenset instead.",
+    shortAnswer: "You are trying to use a list as a dictionary key or an item in a set. Python dictionaries and sets require 'hashable' (immutable) types.",
+    cause: "Lists are mutable (changeable), so Python cannot create a unique hash for them. To use a sequence as a key, you must use a tuple instead.",
+    badCode: `my_dict = {}\nmy_dict[[1, 2]] = "value"\n# TypeError: unhashable type: 'list'`,
+    goodCode: `my_dict = {}\nmy_dict[(1, 2)] = "value" # Use a tuple!\n\n# Or convert your list to a tuple first:\nmy_list = [1, 2]\nmy_dict[tuple(my_list)] = "value"`,
+    steps: [
+      "Identify where you are using a list as a key in a dict or a set.",
+      "Change the list to a tuple using `tuple(my_list)`.",
+      "If you are using a set, add items one by one using `.add()`.",
+      "Ensure any nested objects are also immutable."
+    ],
+    faqs: [
+      { q: "What does 'hashable' mean?", a: "An object is hashable if it never changes during its lifetime. Integers, strings, and tuples are hashable. Lists are not." },
+      { q: "Can I use a list inside a tuple?", a: "No, a tuple is only hashable if all its elements are also hashable. A tuple containing a list is not hashable." }
+    ],
+    related: ['keyerror', 'typeerror-list-indices-must-be-integers'],
+    searchKeywords: ["unhashable type list", "python dictionary list key", "python set list error"]
+  },
+  {
+    slug: 'recursionerror-maximum-recursion-depth-exceeded',
+    title: "RecursionError: maximum recursion depth exceeded (Fix)",
+    exactMessage: `RecursionError: maximum recursion depth exceeded`,
+    metaTitle: "RecursionError: maximum recursion depth exceeded - Fix",
+    metaDescription: "Fix RecursionError: maximum recursion depth exceeded. Find the missing base case, convert recursion to a loop, and know when sys.setrecursionlimit is safe.",
+    shortAnswer: "Your recursive function is calling itself too many times without stopping. Python has a limit (usually 1000) to prevent memory crashes.",
+    cause: "This happens when the 'base case' (the condition that stops the recursion) is missing, unreachable, or incorrect. It can also happen with circular references in data.",
+    badCode: `def countdown(n):\n    print(n)\n    countdown(n - 1) # No base case!\n\ncountdown(5)`,
+    goodCode: `def countdown(n):\n    if n <= 0: # Base case\n        return\n    print(n)\n    countdown(n - 1)\n\ncountdown(5)`,
+    steps: [
+      "Check your recursive function for a base case.",
+      "Ensure the base case is actually reachable.",
+      "Check if the arguments are changing towards the base case.",
+      "If you have deep data, consider converting the recursion into a loop."
+    ],
+    faqs: [
+      { q: "What is the default recursion limit?", a: "Python's default limit is 1000. You can change it with `import sys; sys.setrecursionlimit(2000)` but it's risky." },
+      { q: "What is a stack overflow?", a: "When the call stack runs out of memory due to infinite recursion. Python prevents this by raising RecursionError early." }
+    ],
+    related: ['memoryerror', 'filenotfounderror-no-such-file-or-directory'],
+    searchKeywords: ["recursionerror", "maximum recursion depth", "python infinite recursion"]
+  },
+  {
+    slug: 'unicodedecodeerror-utf-8-codec-cant-decode-byte',
+    title: "UnicodeDecodeError: 'utf-8' codec can't decode byte (Fix)",
+    exactMessage: `UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte`,
+    metaTitle: "UnicodeDecodeError: 'utf-8' codec can't decode byte - Fix",
+    metaDescription: "Fix UnicodeDecodeError: 'utf-8' codec can't decode byte. Find the real file encoding, open files with the right encoding, and handle errors safely.",
+    shortAnswer: "You are trying to read a file that is not encoded in UTF-8, or the file is corrupted. You need to specify the correct encoding when opening it.",
+    cause: "Python 3 assumes files are UTF-8. If the file was created on an older Windows system (often 'cp1252' or 'latin-1') or is a binary file, UTF-8 decoding fails.",
+    badCode: `with open('data.csv', 'r') as f:\n    content = f.read()\n# UnicodeDecodeError: 'utf-8' codec can't decode byte...`,
+    goodCode: `# Try a different encoding\nwith open('data.csv', 'r', encoding='latin-1') as f:\n    content = f.read()\n\n# Or ignore errors (not recommended for data)\nwith open('data.csv', 'r', encoding='utf-8', errors='ignore') as f:\n    content = f.read()`,
+    steps: [
+      "Try opening the file with `encoding='latin-1'` or `encoding='cp1252'`.",
+      "Use `chardet` library to detect the file's actual encoding.",
+      "Ensure you are not trying to read a binary file (like PDF or image) as text.",
+      "If reading binary, use `'rb'` mode instead of `'r'`."
+    ],
+    faqs: [
+      { q: "What is UTF-8?", a: "UTF-8 is a variable-length character encoding that supports almost all characters and is the standard on the web." },
+      { q: "How do I fix this on Windows?", a: "Windows often uses 'cp1252'. Try `encoding='cp1252'` when opening the file." }
+    ],
+    related: ['syntaxerror-invalid-syntax', 'jsondecodeerror-expecting-value'],
+    searchKeywords: ["unicodedecodeerror", "utf-8 codec error", "python file encoding error"]
+  },
+  {
+    slug: 'jsondecodeerror-expecting-value',
+    title: "json.decoder.JSONDecodeError: Expecting value (Fix)",
+    exactMessage: `json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)`,
+    metaTitle: "JSONDecodeError: Expecting value: line 1 column 1 - Fix",
+    metaDescription: "Fix json.decoder.JSONDecodeError: Expecting value. Check for empty responses, HTML error pages and bad JSON, with working Python code.",
+    shortAnswer: "You are trying to parse an empty string, or a string that is not valid JSON, using `json.loads()`.",
+    cause: "This often happens when an API returns an HTML error page (like 404 or 500) instead of JSON, or when the response is completely empty.",
+    badCode: `import json\nresponse = ""\ndata = json.loads(response)\n# JSONDecodeError: Expecting value: line 1 column 1 (char 0)`,
+    goodCode: `import json\nresponse = ""\nif response:\n    try:\n        data = json.loads(response)\n    except json.JSONDecodeError:\n        print("Invalid JSON received")\nelse:\n    print("Empty response")`,
+    steps: [
+      "Print the raw response before parsing to see what you are actually receiving.",
+      "Check the API status code (e.g., 404 or 500) before parsing JSON.",
+      "Wrap `json.loads()` in a `try/except json.JSONDecodeError` block.",
+      "Ensure the string is not empty and uses double quotes for keys (JSON requirement)."
+    ],
+    faqs: [
+      { q: "Why does the API return HTML?", a: "If the endpoint is wrong or the server crashes, the server might return a default HTML error page instead of JSON." },
+      { q: "What if the JSON starts with a single quote?", a: "JSON strictly requires double quotes for keys and strings. Single quotes are invalid JSON." }
+    ],
+    related: ['unicodedecodeerror-utf-8-codec-cant-decode-byte', 'modulenotfounderror-no-module-named-requests'],
+    searchKeywords: ["jsondecodeerror", "expecting value line 1 column 1", "python json parse error"]
+  },
+  {
+    slug: 'pip-externally-managed-environment',
+    title: "error: externally-managed-environment (pip Fix)",
+    exactMessage: `error: externally-managed-environment`,
+    metaTitle: "pip error: externally-managed-environment - How to Fix",
+    metaDescription: "Fix pip's error: externally-managed-environment. Use a virtual environment or pipx, and learn the risks of --break-system-packages before using it.",
+    shortAnswer: "Your operating system (like Debian 12 or Ubuntu 23.04+) prevents global pip installs to protect system tools. You must use a virtual environment.",
+    cause: "PEP 668 prevents pip from installing packages globally. This is because system package managers (like apt) manage Python packages, and pip interfering can break the OS.",
+    badCode: `pip install requests\n# error: externally-managed-environment`,
+    goodCode: `# Create a virtual environment\npython3 -m venv myenv\nsource myenv/bin/activate\npip install requests\n\n# Or use pipx for CLI tools\npipx install black`,
+    steps: [
+      "Create a virtual environment: `python3 -m venv venv`",
+      "Activate it: `source venv/bin/activate` (Linux/Mac) or `venv\Scripts\activate` (Windows)",
+      "Run pip install inside the venv.",
+      "For system-wide CLI tools, use `pipx install <tool>`."
+    ],
+    faqs: [
+      { q: "What is a virtual environment?", a: "A self-contained directory that holds a specific Python version and its own packages, isolated from the system Python." },
+      { q: "Can I bypass this error?", a: "Yes, using `pip install --break-system-packages <package>`, but this is highly discouraged as it may break your OS." }
+    ],
+    related: ['modulenotfounderror-no-module-named', 'syntaxerror-invalid-syntax'],
+    searchKeywords: ["externally-managed-environment", "pip install error ubuntu", "python venv pip"]
   }
 
 ];

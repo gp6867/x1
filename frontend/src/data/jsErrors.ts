@@ -291,5 +291,145 @@ export const jsErrors: JsError[] = [
     ],
     related: ['typeerror-cannot-set-properties-of-null', 'typeerror-cannot-read-properties-of-undefined'],
     searchKeywords: ["failed to execute queryselector", "domexception queryselector", "is not a valid selector", "queryselector error"]
+  },
+
+  {
+    slug: 'hydration-failed-initial-ui-mismatch',
+    title: "Next.js Error: Hydration failed because the initial UI does not match",
+    exactMessage: `Error: Hydration failed because the initial UI does not match what was rendered on the server.`,
+    metaTitle: "Hydration failed in Next.js and React: Causes and Fixes",
+    metaDescription: "Fix 'Hydration failed because the initial UI does not match what was rendered on the server' in Next.js and React. Common causes and working fixes.",
+    shortAnswer: "This happens when the HTML generated on the server does not match the HTML generated on the client during the first render. React cannot attach event listeners correctly.",
+    cause: "Common causes include using `window` or `localStorage` during render, rendering dates/times, using random numbers, or invalid HTML nesting (like `<div>` inside `<p>`).",
+    badCode: `export default function Page() {\n  // This causes hydration mismatch!\n  return <div>{new Date().toLocaleTimeString()}</div>;\n}`,
+    goodCode: `import { useState, useEffect } from 'react';\n\nexport default function Page() {\n  const [time, setTime] = useState('');\n\n  useEffect(() => {\n    setTime(new Date().toLocaleTimeString());\n  }, []);\n\n  return <div>{time || 'Loading...'}</div>;\n}`,
+    steps: [
+      "Check if you are using `window`, `document`, or `localStorage` directly during render.",
+      "Move browser-only code into a `useEffect` hook.",
+      "Check for invalid HTML nesting (e.g., `<a>` inside `<a>`, or `<div>` inside `<p>`).",
+      "Ensure dates and random numbers are generated only on the client."
+    ],
+    faqs: [
+      { q: "What is hydration?", a: "Hydration is the process where React attaches event listeners to the server-rendered HTML to make it interactive." },
+      { q: "How to fix a hydration mismatch with dates?", a: "Render the date inside a useEffect, or use a library like `next/dynamic` with `ssr: false`." }
+    ],
+    related: ['objects-are-not-valid-as-a-react-child', 'typeerror-cannot-read-properties-of-undefined'],
+    searchKeywords: ["hydration failed", "next js hydration error", "react ui mismatch"]
+  },
+  {
+    slug: 'objects-are-not-valid-as-a-react-child',
+    title: "Error: Objects are not valid as a React child (Fix)",
+    exactMessage: `Error: Objects are not valid as a React child (found: object with keys {name, age}).`,
+    metaTitle: "Objects are not valid as a React child - How to Fix",
+    metaDescription: "Fix 'Objects are not valid as a React child'. Find the object or Date you are rendering and learn how to render arrays, dates and API data correctly.",
+    shortAnswer: "You are trying to render an object, array, or Date directly inside your JSX. React can only render strings, numbers, and React elements.",
+    cause: "This often happens when you fetch data from an API and try to render the whole object: `<div>{user}</div>` instead of accessing its properties: `<div>{user.name}</div>`.",
+    badCode: `const user = { name: "Samrat", age: 25 };\nreturn <div>{user}</div>; // Error!`,
+    goodCode: `const user = { name: "Samrat", age: 25 };\nreturn (\n  <div>\n    <p>Name: {user.name}</p>\n    <p>Age: {user.age}</p>\n  </div>\n);`,
+    steps: [
+      "Look at the error message to find the object's keys.",
+      "Check if you are rendering a Date object directly. Use `.toLocaleDateString()` instead.",
+      "If you have an array, use `.map()` to render it.",
+      "Ensure you are accessing specific properties (like `user.name`) instead of the whole object."
+    ],
+    faqs: [
+      { q: "How do I render a Date in React?", a: "Convert it to a string first: `<div>{new Date().toLocaleDateString()}</div>`." },
+      { q: "How do I render a list of objects?", a: "Use `.map()`: `users.map(user => <div key={user.id}>{user.name}</div>)`." }
+    ],
+    related: ['hydration-failed-initial-ui-mismatch', 'warning-each-child-unique-key-prop'],
+    searchKeywords: ["objects are not valid as a react child", "react render object", "react date render error"]
+  },
+  {
+    slug: 'warning-each-child-unique-key-prop',
+    title: 'Warning: Each child in a list should have a unique "key" prop',
+    exactMessage: `Warning: Each child in a list should have a unique "key" prop.`,
+    metaTitle: 'React "unique key prop" Warning: How to Fix It',
+    metaDescription: 'Fix React\'s "Each child in a list should have a unique key prop" warning. Learn what to use as a key, why index keys can hurt, with working examples.',
+    shortAnswer: "You are rendering a list using `.map()` but forgot to give each item a unique `key` prop. React needs this to efficiently update the DOM.",
+    cause: "When a list changes (items added or removed), React uses the `key` to know which items are the same. Without it, React re-renders the whole list, causing bugs and performance issues.",
+    badCode: `const items = ["apple", "banana"];\nreturn (\n  <ul>\n    {items.map(item => <li>{item}</li>)}\n  </ul>\n);`,
+    goodCode: `const items = [{ id: 1, name: "apple" }, { id: 2, name: "banana" }];\nreturn (\n  <ul>\n    {items.map(item => <li key={item.id}>{item.name}</li>)}\n  </ul>\n);`,
+    steps: [
+      "Add the `key` prop to the top-level element inside `.map()`.",
+      "Use a unique ID from your data (like `item.id`).",
+      "Avoid using the array index as a key if the list can be reordered.",
+      "Ensure the key is stable and does not change between renders."
+    ],
+    faqs: [
+      { q: "Why is using the index as a key bad?", a: "If items are reordered, the index changes, and React will re-render the wrong items, causing state bugs." },
+      { q: "Can I use Math.random() as a key?", a: "No! It will generate a new key on every render, forcing React to rebuild the entire list every time." }
+    ],
+    related: ['objects-are-not-valid-as-a-react-child', 'maximum-update-depth-exceeded'],
+    searchKeywords: ["unique key prop", "react list key warning", "react map key"]
+  },
+  {
+    slug: 'maximum-update-depth-exceeded',
+    title: "Error: Maximum update depth exceeded in React (Fix)",
+    exactMessage: `Error: Maximum update depth exceeded. This can happen when a component repeatedly calls setState inside componentWillUpdate or componentDidUpdate.`,
+    metaTitle: "Maximum update depth exceeded in React - Fix",
+    metaDescription: "Fix \"Maximum update depth exceeded\" in React. Find the setState loop in useEffect, event handlers and render, with working before and after code.",
+    shortAnswer: "You have an infinite loop in your React component. A state update is triggering another state update repeatedly.",
+    cause: "The most common cause is a `useEffect` that updates a state variable, but that state variable is also in the dependency array. It also happens if you call `setState` directly inside the render function.",
+    badCode: `const [count, setCount] = useState(0);\n\nuseEffect(() => {\n  setCount(count + 1);\n}, [count]); // Infinite loop!`,
+    goodCode: `const [count, setCount] = useState(0);\n\nuseEffect(() => {\n  setCount(c => c + 1);\n}, []); // Runs only once on mount`,
+    steps: [
+      "Check if you are calling `setState` inside the render body (outside useEffect or event handlers).",
+      "Check your `useEffect` dependency array. Are you updating a variable that is in the array?",
+      "Use a function in setState: `setCount(prev => prev + 1)` to avoid stale closures.",
+      "Use `eslint-plugin-react-hooks` to catch these dependency issues."
+    ],
+    faqs: [
+      { q: "What is an infinite render loop?", a: "When a component re-renders, updates state, which causes a re-render, which updates state again... forever." },
+      { q: "How do I run an effect only once?", a: "Pass an empty dependency array `[]` as the second argument to `useEffect`." }
+    ],
+    related: ['hydration-failed-initial-ui-mismatch', 'invalid-hook-call-react'],
+    searchKeywords: ["maximum update depth exceeded", "react infinite loop", "react setstate loop"]
+  },
+  {
+    slug: 'module-not-found-cant-resolve',
+    title: "Module not found: Can't resolve (Next.js and Webpack Fix)",
+    exactMessage: `Module not found: Can't resolve './components/Header'`,
+    metaTitle: "Module not found: Can't resolve - Next.js and React Fix",
+    metaDescription: "Fix \"Module not found: Can't resolve\" in Next.js and React. Check the import path, letter case, missing packages and your alias configuration.",
+    shortAnswer: "Webpack or Next.js cannot find the file you are trying to import. This is usually a typo in the file path or an incorrect alias.",
+    cause: "Common causes include incorrect relative paths (missing `./` or `../`), wrong file extensions, case sensitivity issues on Linux/Mac, or missing `node_modules`.",
+    badCode: `import Header from 'components/Header'; // Missing ./ or alias\nimport Button from './button'; // Wrong case (Button vs button)`,
+    goodCode: `import Header from './components/Header';\nimport Button from './components/Button'; // Correct case`,
+    steps: [
+      "Check if the file path is correct (use `./` for same folder, `../` for parent).",
+      "Check the file extension (e.g., `.js`, `.jsx`, `.ts`, `.tsx`).",
+      "Check the case of the file name. Linux is case-sensitive (`Header.js` vs `header.js`).",
+      "If using aliases (like `@/components`), check your `tsconfig.json` or `jsconfig.json`."
+    ],
+    faqs: [
+      { q: "Why does it work on Windows but not on Vercel?", a: "Windows is case-insensitive (`Header.js` = `header.js`). Vercel (Linux) is case-sensitive, so exact case matters." },
+      { q: "How do I use absolute imports?", a: "Configure `baseUrl` in `tsconfig.json` or set up `paths` for aliases." }
+    ],
+    related: ['typeerror-failed-to-fetch', 'modulenotfounderror-no-module-named'],
+    searchKeywords: ["module not found can't resolve", "next js module error", "webpack resolve error"]
+  },
+  {
+    slug: 'typeerror-failed-to-fetch',
+    title: "TypeError: Failed to fetch (JavaScript Fix)",
+    exactMessage: `TypeError: Failed to fetch`,
+    metaTitle: "TypeError: Failed to fetch - Causes and Fixes",
+    metaDescription: "Fix \"TypeError: Failed to fetch\" in JavaScript. Check CORS, wrong URLs, mixed content and server errors with working fetch examples.",
+    shortAnswer: "The browser could not complete the HTTP request. This is usually a network error, a CORS issue, or the server is down.",
+    cause: "Unlike a 404 (which is a valid response), 'Failed to fetch' means the request never reached the server. This could be due to a wrong URL, no internet connection, CORS blocking, or an invalid SSL certificate.",
+    badCode: `fetch('http://api.example.com/data')\n  .then(res => res.json())\n  .catch(err => console.log(err)); // Failed to fetch`,
+    goodCode: `fetch('https://api.example.com/data')\n  .then(res => {\n    if (!res.ok) throw new Error('Server error');\n    return res.json();\n  })\n  .catch(err => console.log('Network error:', err));`,
+    steps: [
+      "Check the Network tab in DevTools to see the exact error (CORS, blocked, timeout).",
+      "Ensure the URL is correct and starts with `https://` (not `http://` if the site is https).",
+      "Check if the server is running and accessible.",
+      "If CORS, fix the headers on the server side, or use a proxy."
+    ],
+    faqs: [
+      { q: "What is the difference between Failed to fetch and 404?", a: "404 means the server was reached, but the resource doesn't exist. Failed to fetch means the request didn't even reach the server." },
+      { q: "Why does it fail on mobile but work on desktop?", a: "Mobile networks can be less reliable. Also check if the mobile browser blocks mixed content (http vs https)." }
+    ],
+    related: ['cors-policy-error', 'unexpected-token-in-json'],
+    searchKeywords: ["failed to fetch", "javascript fetch error", "network error fetch"]
   }
+
 ];
