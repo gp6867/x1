@@ -117,7 +117,8 @@ export const pythonErrors: PythonError[] = [
     metaDescription: "Fix IndentationError: unexpected indent in Python. Cause, mixed tabs and spaces, and how to fix consistently. Free AI Python fixer.",
     shortAnswer: "IndentationError: unexpected indent means a line has more leading whitespace than Python expects at that point. This almost always happens when you mix tabs and spaces, or when you accidentally indent a line that should be at the top level.",
     cause: "Python uses indentation to delimit code blocks — no curly braces. If a line is indented without being inside a block (after if:, def:, for:, etc.), Python raises IndentationError. Mixing tabs (\\t) and spaces is the most common trigger because the two look identical but count differently.",
-    badCode: `def greet():\n    print("hello")\n        print("extra indent")\n# IndentationError: unexpected indent`,
+    badCode: `print(usename)
+# NameError: name 'usename' is not defined`,
     goodCode: `def greet():\n    print("hello")\n    print("still inside function")`,
     steps: [
       "Open the file in an editor that shows whitespace characters (VS Code: View → Render Whitespace)",

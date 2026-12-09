@@ -52,13 +52,13 @@ const Footer: React.FC = () => {
             <h4 className="font-semibold text-slate-900 dark:text-white mb-3 text-sm">Contact</h4>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
               <li>
-                <a href="mailto:support@xoneai.in" className="hover:text-emerald-600 transition break-all">
-                  support@xoneai.in
+                <a href="mailto:" className="hover:text-emerald-600 transition break-all">
+                  
                 </a>
               </li>
               <li>
-                <a href="mailto:support@xoneai.in" className="hover:text-emerald-600 transition break-all">
-                  support@xoneai.in
+                <a href="mailto:" className="hover:text-emerald-600 transition break-all">
+                  
                 </a>
               </li>
             </ul>
