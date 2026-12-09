@@ -119,7 +119,7 @@ const Home: React.FC = () => {
         title="MonsterX AI — Advanced AI Chat, Coding & Writing Assistant"
         description="MonsterX AI is a free AI assistant with real memory, coding agent, web design, writing, and image vision. Built by an indie developer. No credit card required."
         canonical="https://www.xoneai.in/home"
-        keywords="AI chat, coding agent, AI memory, free AI, MonsterX AI, Xone AI, AI writing, web design AI"
+        
         schema={faqSchema}
       />
 

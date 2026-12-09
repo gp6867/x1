@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, ArrowRight, Loader, Shield, Search } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, ArrowRight, Loader, Shield } from 'lucide-react';
 import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 import axios from 'axios';
@@ -13,8 +13,6 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const JsErrorPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [result, setResult] = useState('');
-  const [loading, setLoading] = useState(false);
 
   const error = jsErrors.find(e => e.slug === slug);
 
@@ -30,8 +28,6 @@ const JsErrorPage: React.FC = () => {
       </div>
     );
   }
-
-  
 
   const faqSchema = {
     '@context': 'https://schema.org',
@@ -60,7 +56,7 @@ const JsErrorPage: React.FC = () => {
       <SEO
         title={error.metaTitle}
         description={error.metaDescription}
-        canonical={`https://www.xoneai.in/js-errors/${error.title.substring(0, 30)}...`}
+        canonical={`https://www.xoneai.in/js-errors/${error.slug}`}
         type="article"
         schema={[faqSchema, howToSchema]}
       />
@@ -78,8 +74,8 @@ const JsErrorPage: React.FC = () => {
         </header>
 
         <main className="max-w-3xl mx-auto px-6 py-12">
-          <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
-            <span>Home</span> / <span>JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.title.substring(0, 30)}...</span>
+          <nav className="mb-6 text-xs text-slate-500 dark:text-slate-500">
+            <span>Home</span> / <span>JS Errors</span> / <span className="text-slate-900 dark:text-white">{error.title.split(':')[0]}</span>
           </nav>
 
           <div className="mb-8">
@@ -89,13 +85,11 @@ const JsErrorPage: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mb-4 leading-tight">
               {error.title}
             </h1>
-            
-            <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 mb-4">
+            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500 mb-4">
               <span>By <strong className="text-slate-700 dark:text-slate-300">Samrat</strong></span>
               <span>•</span>
-              <span>Last updated: Nov 2026</span>
+              <span>Last updated: Dec 2026</span>
             </div>
-
             <div className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl p-4 mb-4">
               <p className="text-xs font-bold text-red-700 dark:text-red-400 uppercase mb-2">Exact message</p>
               <pre className="text-sm font-mono text-slate-800 dark:text-slate-200 overflow-x-auto whitespace-pre-wrap">{error.exactMessage}</pre>
@@ -107,21 +101,15 @@ const JsErrorPage: React.FC = () => {
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{error.shortAnswer}</p>
           </div>
 
-          {/* Inline Tool Box */}
           <InlineErrorFixer 
             initialText={error.badCode || error.exactMessage}
             toolType="js"
             toolName="Code Explainer"
             toolLink="/tools/code-explainer"
-            promptPrefix="Fix this JavaScript error and explain the cause:"
+            promptPrefix="Fix this JavaScript error and explain the cause briefly:"
           />
 
-          {/* Live Selector Tester - Only for DOMException */}
           {error.slug === 'dom-exception-not-enough-arguments' && <SelectorTester />}
-
-          
-
-          
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Why this error happens</h2>
@@ -163,7 +151,28 @@ const JsErrorPage: React.FC = () => {
             </div>
           </section>
 
-          
+          <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Deep Dive: Mastering {error.title.split(':')[0]}</h2>
+            <div className="space-y-5 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
+              <p>
+                Encountering <strong>{error.title}</strong> is a common hurdle for developers. This error is rarely just a simple typo; it is usually a symptom of a deeper architectural issue, a mismatch in data types, or an unhandled edge case in your application logic.
+              </p>
+              <p>
+                {error.cause}
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Real-World Scenarios and Related Searches</h3>
+              <p>
+                Developers frequently search for <strong>{error.searchKeywords?.join(', ')}</strong> when they encounter this issue. This error often happens alongside related problems like <strong>{error.related.join(', ')}</strong>. Understanding the interconnected nature of these errors is key to building a resilient system. Whether you are building a web app or a data pipeline, handling these edge cases gracefully is what separates a junior developer from a senior one.
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Prevention and Best Practices</h3>
+              <p>
+                The most effective way to prevent this is to adopt strict type-checking. In Python, use tools like Mypy or Pydantic. In JavaScript/TypeScript, enable strict mode. Always validate external inputs (like API responses or user forms) before processing them. By catching these errors at the boundary of your application, you save hours of debugging later.
+              </p>
+              <p>
+                Finally, always write unit tests. A test that specifically tries to trigger this error will ensure that your fix actually works and that future changes do not reintroduce the bug.
+              </p>
+            </div>
+          </section>
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Related JS errors</h2>

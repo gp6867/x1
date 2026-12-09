@@ -51,13 +51,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'phone-number-us',
     title: "US Phone Number Regex (10 Digits)",
-    pattern: `^(?:\\([2-9]\\d{2}\\)\\s?|[2-9]\\d{2}[-.\\s]?)[2-9]\\d{2}[-.\\s]?\\d{4}$`,
+    pattern: `^(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.\s]?)[2-9]\d{2}[-.\s]?\d{4}$`,
     metaTitle: "US Phone Number Regex — Accepts (555) 123-4567",
     metaDescription: "Regex for US phone numbers. Supports formats like 555-123-4567, (555) 123-4567, and 5551234567.",
     shortAnswer: "This regex matches standard 10-digit US phone numbers. It allows optional parentheses around the area code, and optional dashes, dots, or spaces as separators.",
     explanation: "It breaks down into 3 groups: \\\\(?([0-9]{3})\\\\)? matches the area code with optional parentheses. [-. ]? allows an optional separator (dash, dot, or space). It repeats this for the next 3 digits and the final 4 digits.",
-    goodCode: `// JavaScript\nconst usPhoneRegex = /^\\(?([0-9]{3})\\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})$/;\nconsole.log(usPhoneRegex.test("(555) 123-4567")); // true\nconsole.log(usPhoneRegex.test("555.123.4567")); // true`,
-    badCode: `// BAD: Only accepts 555-123-4567 format\nconst badRegex = /^\\d{3}-\\d{3}-\\d{4}$/;`,
+    goodCode: `/^(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.\s]?)[2-9]\d{2}[-.\s]?\d{4}$/`,
+    badCode: `/^(?:\([2-9]\d{2}\)\s?|[2-9]\d{2}[-.\s]?)[2-9]\d{2}[-.\s]?\d{4}$/`,
     faqs: [
       { q: "Does this handle country codes?", a: "No. This is specifically for 10-digit US/Canada numbers. If you need +1, you must add (\\+?1[-. ]?)? to the start." },
       { q: "What about Indian phone numbers?", a: "Indian numbers are 10 digits but start with 6-9. The regex would be ^[6-9]\\d{9}$." }
@@ -184,13 +184,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'indian-mobile-number',
     title: "Regex for Indian Mobile Number (+91, 10 Digits)",
-    pattern: `^(?:(?:\\+|00)?91[\\s-]?|0)?[6-9]\\d{9}$`,
+    pattern: `^(?:(?:\+|00)?91[\s-]?|0)?[6-9]\d{9}$`,
     metaTitle: "Indian Mobile Number Regex: Validate +91 and 10 Digits",
     metaDescription: "Working regex to validate Indian mobile numbers with or without +91 or 0. Examples in JavaScript, Python and PHP, with edge cases.",
     shortAnswer: "This regex validates standard 10-digit Indian mobile numbers. It allows an optional +91 or 0 prefix and ensures the number starts with 6, 7, 8, or 9.",
     explanation: "^(\\+91[\\-\\s]?)? optionally matches +91 or 91 with an optional space/dash. [0]? matches an optional leading zero. [6789] ensures the number starts with a valid digit (6-9), and \\d{9} matches the remaining 9 digits.",
     goodCode: `/^(?:(?:\+|00)?91[\s-]?|0)?[6-9]\d{9}$/`,
-    badCode: `/^\d{10}$/`,
+    badCode: `/^(?:(?:\+|00)?91[\s-]?|0)?[6-9]\d{9}$/`,
     faqs: [
       { q: "Does this validate only Indian numbers?", a: "Yes, because Indian mobile numbers always start with 6, 7, 8, or 9." },
       { q: "How to validate without +91?", a: "Remove the optional +91 part: `/^[6789]\d{9}$/`." }
@@ -206,8 +206,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Regex to validate the format of an Indian PAN card number (AAAAA9999A). JavaScript and Python examples, and what a regex cannot verify.",
     shortAnswer: "This regex validates the standard 10-character PAN format: 5 uppercase letters, 4 digits, and 1 uppercase letter. It cannot verify if the PAN is actually registered.",
     explanation: "The first 5 characters are alphabets, followed by 4 numbers, and the last character is an alphabet. Example: ABCDE1234F.",
-    goodCode: `// JavaScript\nconst panRegex = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/;\nconsole.log(panRegex.test("ABCDE1234F")); // true`,
-    badCode: `// BAD: Case insensitive but allows lowercase\nconst badRegex = /^[a-zA-Z]{5}[0-9]{4}[a-zA-Z]{1}$/;`,
+    goodCode: `/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/`,
+    badCode: `/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/`,
     faqs: [
       { q: "Can regex verify if a PAN is real?", a: "No. Regex only checks the format. To verify a real PAN, you must use the Income Tax Department's API." },
       { q: "What is the 4th character in a PAN?", a: "The 4th character represents the type of holder (P for individual, C for company, etc.)." }
@@ -218,13 +218,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'gstin-india',
     title: "Regex for GSTIN Number (India GST Validation)",
-    pattern: `^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`,
+    pattern: `^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`,
     metaTitle: "GSTIN Regex: Validate the 15-Character GST Number Format",
     metaDescription: "Regex to check the format of a 15-character GSTIN. JavaScript and Python examples, and why a regex cannot confirm that a GSTIN is registered.",
     shortAnswer: "This regex validates the 15-character GSTIN format: 2 digits (state code), 10-character PAN, 1 entity code, 'Z' by default, and 1 checksum character.",
     explanation: "GSTIN is 15 characters long. First 2 digits are state code, next 10 are PAN, 13th is entity number, 14th is 'Z', and 15th is a checksum.",
     goodCode: `/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
-    badCode: `/^[0-9A-Z]{15}$/`,
+    badCode: `/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
     faqs: [
       { q: "Does this validate the checksum?", a: "No. The 15th character is a checksum, but regex cannot calculate it. You need a custom algorithm to verify it." },
       { q: "What does 'Z' stand for in GSTIN?", a: "It is the default character for the 14th position as of now." }
@@ -240,8 +240,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Regex to validate an IFSC code: four letters, a zero, then six characters. JavaScript and Python examples with test cases.",
     shortAnswer: "This regex validates the 11-character IFSC code. It starts with 4 letters (bank code), followed by a '0', and then 6 alphanumeric characters (branch code).",
     explanation: "Example: SBIN0001234. SBIN is the bank, 0 is a constant, and 001234 is the branch code.",
-    goodCode: `// JavaScript\nconst ifscRegex = /^[A-Z]{4}0[A-Z0-9]{6}$/;\nconsole.log(ifscRegex.test("SBIN0001234")); // true`,
-    badCode: `// BAD: Doesn't check the 5th character (must be 0)\nconst badRegex = /^[A-Z]{4}[A-Z0-9]{7}$/;`,
+    goodCode: `/^[A-Z]{4}0[A-Z0-9]{6}$/`,
+    badCode: `/^[A-Z]{4}0[A-Z0-9]{6}$/`,
     faqs: [
       { q: "What is the 5th character in IFSC?", a: "It is always a zero (0), reserved for future use." },
       { q: "Does this verify if the bank branch exists?", a: "No. You need to check the RBI database for that." }
@@ -257,8 +257,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Regex to validate Indian PIN codes: six digits, not starting with zero. JavaScript and Python examples and edge cases.",
     shortAnswer: "This regex validates Indian PIN codes. It ensures the code is exactly 6 digits long and does not start with 0.",
     explanation: "Indian PIN codes are 6 digits. The first digit represents the region (1-9). The number 0 is not used as the first digit.",
-    goodCode: `// JavaScript\nconst pinRegex = /^[1-9][0-9]{5}$/;\nconsole.log(pinRegex.test("302001")); // true\nconsole.log(pinRegex.test("012345")); // false`,
-    badCode: `// BAD: Allows invalid codes starting with 0\nconst badRegex = /^\d{6}$/;`,
+    goodCode: `/^[1-9][0-9]{5}$/`,
+    badCode: `/^[1-9][0-9]{5}$/`,
     faqs: [
       { q: "Can a PIN code start with 0?", a: "No, the first digit is always 1-9." },
       { q: "What is the length of an Indian PIN code?", a: "Exactly 6 digits." }
@@ -286,13 +286,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'digits-only',
     title: "Regex for Digits Only (Numbers Only Pattern)",
-    pattern: `^\\d+$`,
+    pattern: `^\d+$`,
     metaTitle: "Regex for Digits Only: ^\d+$ and Useful Variants",
     metaDescription: "Regex to match digits only. See variants for decimals, negative numbers, fixed length and empty input in JavaScript and Python.",
     shortAnswer: "This regex matches strings that contain only digits (0-9) and nothing else. It requires at least one digit.",
     explanation: "^ asserts the start, \\d+ matches one or more digits, and $ asserts the end. It will not match empty strings.",
-    goodCode: `// JavaScript\nconst digitsRegex = /^\d+$/;\nconsole.log(digitsRegex.test("12345")); // true\nconsole.log(digitsRegex.test("123.45")); // false`,
-    badCode: `// BAD: Matches empty string too\nconst badRegex = /^\d*$/;`,
+    goodCode: `/^\d+$/`,
+    badCode: `/^\d+$/`,
     faqs: [
       { q: "How do I allow decimals?", a: "Use `^\\d+(\\.\\d+)?$`." },
       { q: "How do I allow negative numbers?", a: "Use `^-?\\d+$`." }
@@ -303,13 +303,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'date-format-dd-mm-yyyy',
     title: "Regex for Date Format dd/mm/yyyy",
-    pattern: `^(0[1-9]|[12][0-9]|3[01])\\/(0[1-9]|1[0-2])\\/\\d{4}$`,
+    pattern: `^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$`,
     metaTitle: "Regex for dd/mm/yyyy Date Format (with Examples)",
     metaDescription: "Regex to validate dd/mm/yyyy dates with JavaScript and Python examples. Learn why a regex alone can't catch invalid dates like 31/02/2024.",
     shortAnswer: "This regex validates the structure of a dd/mm/yyyy date. It ensures the day is 01-31, the month is 01-12, and the year is 4 digits.",
     explanation: "It uses groups to restrict the day (01-31) and month (01-12). However, it cannot check if the date actually exists (e.g., 31/02/2024 passes but is invalid).",
     goodCode: `/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/`,
-    badCode: `/^\d{2}\/\d{2}\/\d{4}$/`,
+    badCode: `/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/`,
     faqs: [
       { q: "Can this check for leap years?", a: "No. Regex cannot calculate leap years. You need a date library for that." },
       { q: "How to validate yyyy-mm-dd?", a: "Swap the groups: `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`." }
@@ -320,13 +320,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'email-validation-python',
     title: "Email Validation Regex in Python (re Module Examples)",
-    pattern: `^[A-Za-z0-9_%+-]+(?:\\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\\.)+[A-Za-z]{2,}$`,
+    pattern: `^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$`,
     metaTitle: "Python Email Regex: Validate Emails with the re Module",
     metaDescription: "Working Python regex to validate email addresses with the re module. Examples, edge cases and why you should still confirm by sending a verification email.",
     shortAnswer: "This is the standard email regex adapted for Python's `re` module. It validates the basic structure of an email address.",
     explanation: "Python's `re.match()` or `re.fullmatch()` can be used. `re.fullmatch()` is better as it ensures the entire string matches the pattern.",
-    goodCode: `^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$`,
-    badCode: `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`,
+    goodCode: `/^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/`,
+    badCode: `/^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$/`,
     faqs: [
       { q: "What is the difference between re.match and re.fullmatch?", a: "re.match() only checks the beginning of the string. re.fullmatch() checks the entire string." },
       { q: "Is regex enough for email validation?", a: "No. Regex only checks the format. The only real validation is sending a verification email." }

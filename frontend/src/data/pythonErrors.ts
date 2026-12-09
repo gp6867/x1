@@ -709,7 +709,7 @@ export const pythonErrors: PythonError[] = [
     metaDescription: "Fix TypeError: unsupported operand type(s) for +: 'int' and 'str'. Convert types with int() or str(), handle input() correctly, and use f-strings.",
     shortAnswer: "You are trying to add an integer and a string using the + operator. Python cannot add different types directly.",
     cause: "This often happens when taking user input with `input()`, which always returns a string. If you try to add it to an integer, Python raises this error.",
-    badCode: `age = input("Enter your age: ")\nnew_age = age + 5\n# TypeError: unsupported operand type(s) for +: 'int' and 'str'`,
+    badCode: `age = input("Enter your age: ")\nnew_age = 5 + age\n# TypeError: unsupported operand type(s) for +: 'int' and 'str'`,
     goodCode: `age = int(input("Enter your age: "))\nnew_age = age + 5\n\n# Or use f-strings for concatenation:\nprint(f"Your age is {age}")`,
     steps: [
       "Wrap user input in `int()` or `float()` if you need a number.",

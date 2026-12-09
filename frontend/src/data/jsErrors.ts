@@ -301,8 +301,8 @@ export const jsErrors: JsError[] = [
     metaDescription: "Fix 'Hydration failed because the initial UI does not match what was rendered on the server' in Next.js and React. Common causes and working fixes.",
     shortAnswer: "This happens when the HTML generated on the server does not match the HTML generated on the client during the first render. React cannot attach event listeners correctly.",
     cause: "Common causes include using `window` or `localStorage` during render, rendering dates/times, using random numbers, or invalid HTML nesting (like `<div>` inside `<p>`).",
-    badCode: `export default function Page() {\n  // This causes hydration mismatch!\n  return <div>{new Date().toLocaleTimeString()}</div>;\n}`,
-    goodCode: `import { useState, useEffect } from 'react';\n\nexport default function Page() {\n  const [time, setTime] = useState('');\n\n  useEffect(() => {\n    setTime(new Date().toLocaleTimeString());\n  }, []);\n\n  return <div>{time || 'Loading...'}</div>;\n}`,
+    badCode: `'use client';\nexport default function Page() {\n  // This causes hydration mismatch!\n  return <div>{new Date().toLocaleTimeString()}</div>;\n}`,
+    goodCode: `'use client';\nimport { useState, useEffect } from 'react';\n\nexport default function Page() {\n  const [time, setTime] = useState('');\n\n  useEffect(() => {\n    setTime(new Date().toLocaleTimeString());\n  }, []);\n\n  return <div>{time || 'Loading...'}</div>;\n}`,
     steps: [
       "Check if you are using `window`, `document`, or `localStorage` directly during render.",
       "Move browser-only code into a `useEffect` hook.",

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Copy, Check, Code2, Shield, Search } from 'lucide-react';
+import { ArrowLeft, Code2, ArrowRight, Shield } from 'lucide-react';
 import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
 import { regexExamples } from '../data/regexExamples';
@@ -10,7 +10,7 @@ import RegexTester from '../components/RegexTester';
 const RegexExamplePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
 
   const example = regexExamples.find(e => e.slug === slug);
 
@@ -48,7 +48,7 @@ const RegexExamplePage: React.FC = () => {
       <SEO
         title={example.metaTitle}
         description={example.metaDescription}
-        canonical={`https://www.xoneai.in/regex-examples/${example.title.substring(0, 30)}...`}
+        canonical={`https://www.xoneai.in/regex-examples/${example.slug}`}
         type="article"
         schema={[faqSchema]}
       />
@@ -66,8 +66,8 @@ const RegexExamplePage: React.FC = () => {
         </header>
 
         <main className="max-w-3xl mx-auto px-6 py-12">
-          <nav className="mb-6 text-xs text-slate-600 dark:text-slate-400">
-            <span>Home</span> / <button onClick={() => navigate('/regex-examples')} className="hover:underline">Regex Examples</button> / <span className="text-slate-900 dark:text-white">{example.title.substring(0, 30)}...</span>
+          <nav className="mb-6 text-xs text-slate-500 dark:text-slate-500">
+            <span>Home</span> / <button onClick={() => navigate('/regex-examples')} className="hover:underline">Regex Examples</button> / <span className="text-slate-900 dark:text-white">{example.title.split(':')[0]}</span>
           </nav>
 
           <div className="mb-8">
@@ -77,19 +77,16 @@ const RegexExamplePage: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mb-4 leading-tight">
               {example.title}
             </h1>
-            <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 mb-4">
+            <div className="flex items-center gap-4 text-xs text-slate-500 dark:text-slate-500 mb-4">
               <span>By <strong className="text-slate-700 dark:text-slate-300">Samrat</strong></span>
               <span>•</span>
-              <span>Last updated: Nov 2026</span>
+              <span>Last updated: Dec 2026</span>
             </div>
-
-            
-            {/* Pattern Box */}
             <div className="bg-slate-900 rounded-xl overflow-hidden mb-4 border border-slate-700">
               <div className="flex items-center justify-between px-4 py-2 bg-slate-800 border-b border-slate-700">
                 <span className="text-xs text-slate-400 font-mono">Regex Pattern</span>
-                <button onClick={copyToClipboard} className="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
-                  {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                <button onClick={copyToClipboard} className="text-xs text-emerald-400 hover:text-emerald-300">
+                  {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
               <div className="p-4 overflow-x-auto">
@@ -97,10 +94,6 @@ const RegexExamplePage: React.FC = () => {
               </div>
             </div>
           </div>
-
-          
-
-          
 
           <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl p-4 mb-8">
             <p className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase mb-2">Quick answer</p>
@@ -150,7 +143,29 @@ const RegexExamplePage: React.FC = () => {
             </div>
           </section>
 
-          
+          <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Deep Dive: Understanding {example.title.split(':')[0]}</h2>
+            <div className="space-y-5 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
+              <p>
+                Regular expressions are a powerful tool for text processing, but they can be notoriously tricky to get right. When you are working with {example.title}, it is crucial to understand exactly what the pattern is doing. The pattern <code className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-emerald-600 dark:text-emerald-400">{example.pattern}</code> is designed to handle specific edge cases, but it is not a magic bullet.
+              </p>
+              <p>
+                {example.explanation}
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Common Use Cases & Related Searches</h3>
+              <p>
+                Developers often search for <strong>{example.searchKeywords?.join(', ')}</strong> when they encounter issues with this pattern. This regex is frequently used in form validation, data scraping, and log parsing. If you are struggling with this, you might also be interested in related patterns like <strong>{example.related.join(', ')}</strong>. Understanding how these patterns interact is key to building a robust application.
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Performance and Security Implications</h3>
+              <p>
+                While regex is fast, poorly written patterns can lead to catastrophic backtracking, causing your application to freeze. Always test your regex against large strings. From a security perspective, if you are using this pattern to validate user input, ensure you are also sanitizing the data on the server side. Regular expressions alone are rarely sufficient for complete security.
+              </p>
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Best Practices for Testing</h3>
+              <p>
+                Always use a tool like the one above (or regex101.com) to test your pattern before deploying it to production. Include edge cases like empty strings, very long strings, and special characters. The examples provided in the code section above give you a solid starting point, but every application is different.
+              </p>
+            </div>
+          </section>
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Related Regex Patterns</h2>
