@@ -93,7 +93,8 @@ export const pythonErrors: PythonError[] = [
     metaDescription: "Fix NameError: name 'x' is not defined in Python. Cause, common scenarios (typos, scope, order of definitions) and working fixes. Free AI tool.",
     shortAnswer: "NameError means Python cannot find a variable or function name in the current scope. The most common causes are a typo, using a variable before it is defined, or referencing an outer-scope name that is not accessible inside a function.",
     cause: "Python resolves names at runtime, not at compile time. When it evaluates an expression that refers to x, it looks in the local scope, then enclosing scopes, then module globals, then built-ins. If none contain x, it raises NameError. This differs from C++ or Java where undeclared variables fail at compile time.",
-    badCode: `print(usename)\n# NameError: name 'usename' is not defined`,
+    badCode: `print(usename)
+# NameError: name 'usename' is not defined`,
     goodCode: `username = "samrat"\nprint(username)\n\n# In a function, declare global explicitly if you must modify it\ndef update():\n    global username\n    username = "new"`,
     steps: [
       "Check the exact variable name — typos like 'usename' instead of 'username' are the top cause",

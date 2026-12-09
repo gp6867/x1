@@ -102,7 +102,7 @@ const JsErrorPage: React.FC = () => {
           </div>
 
           <InlineErrorFixer 
-            initialText={error.badCode || error.exactMessage}
+            initialText={error.exactMessage}
             toolType="js"
             toolName="Code Explainer"
             toolLink="/tools/code-explainer"
@@ -152,7 +152,7 @@ const JsErrorPage: React.FC = () => {
           </section>
 
           <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Deep Dive: Mastering {error.title.split(':')[0]}</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Deep Dive: Mastering {error.title}</h2>
             <div className="space-y-5 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
               <p>
                 Encountering <strong>{error.title}</strong> is a common hurdle for developers. This error is rarely just a simple typo; it is usually a symptom of a deeper architectural issue, a mismatch in data types, or an unhandled edge case in your application logic.

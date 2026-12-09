@@ -184,7 +184,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'indian-mobile-number',
     title: "Regex for Indian Mobile Number (+91, 10 Digits)",
-    pattern: `^(?:(?:\+|00)?91[\s-]?|0)?[6-9]\d{9}$`,
+    pattern: `^(?:(?:\\+|00)?91[\\s-]?|0)?[6-9]\\d{9}$`,
     metaTitle: "Indian Mobile Number Regex: Validate +91 and 10 Digits",
     metaDescription: "Working regex to validate Indian mobile numbers with or without +91 or 0. Examples in JavaScript, Python and PHP, with edge cases.",
     shortAnswer: "This regex validates standard 10-digit Indian mobile numbers. It allows an optional +91 or 0 prefix and ensures the number starts with 6, 7, 8, or 9.",
@@ -218,13 +218,13 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'gstin-india',
     title: "Regex for GSTIN Number (India GST Validation)",
-    pattern: `^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`,
+    pattern: `^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$`,
     metaTitle: "GSTIN Regex: Validate the 15-Character GST Number Format",
     metaDescription: "Regex to check the format of a 15-character GSTIN. JavaScript and Python examples, and why a regex cannot confirm that a GSTIN is registered.",
     shortAnswer: "This regex validates the 15-character GSTIN format: 2 digits (state code), 10-character PAN, 1 entity code, 'Z' by default, and 1 checksum character.",
     explanation: "GSTIN is 15 characters long. First 2 digits are state code, next 10 are PAN, 13th is entity number, 14th is 'Z', and 15th is a checksum.",
-    goodCode: `/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
-    badCode: `/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
+    goodCode: `/^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
+    badCode: `/^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
     faqs: [
       { q: "Does this validate the checksum?", a: "No. The 15th character is a checksum, but regex cannot calculate it. You need a custom algorithm to verify it." },
       { q: "What does 'Z' stand for in GSTIN?", a: "It is the default character for the 14th position as of now." }
@@ -286,7 +286,7 @@ export const regexExamples: RegexExample[] = [
   {
     slug: 'digits-only',
     title: "Regex for Digits Only (Numbers Only Pattern)",
-    pattern: `^\d+$`,
+    pattern: `^\\d+$`,
     metaTitle: "Regex for Digits Only: ^\d+$ and Useful Variants",
     metaDescription: "Regex to match digits only. See variants for decimals, negative numbers, fixed length and empty input in JavaScript and Python.",
     shortAnswer: "This regex matches strings that contain only digits (0-9) and nothing else. It requires at least one digit.",
