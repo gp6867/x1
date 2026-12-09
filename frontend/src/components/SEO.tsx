@@ -46,7 +46,7 @@ interface SEOProps {
   image?: string;
   robots?: string;
   type?: string;
-  keywords?: string;
+  
   author?: string;
   publishedTime?: string;
   modifiedTime?: string;
@@ -88,7 +88,7 @@ export default function SEO({
       {/* ===== PRIMARY ===== */}
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
-      <meta name="keywords" content={finalKeywords} />
+      
       <meta name="author" content={author} />
       <meta name="robots" content={robotsContent} />
       <meta name="googlebot" content={robotsContent} />

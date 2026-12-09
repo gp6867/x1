@@ -370,7 +370,7 @@ export const jsErrors: JsError[] = [
     metaTitle: "Maximum update depth exceeded in React - Fix",
     metaDescription: "Fix \"Maximum update depth exceeded\" in React. Find the setState loop in useEffect, event handlers and render, with working before and after code.",
     shortAnswer: "You have an infinite loop in your React component. A state update is triggering another state update repeatedly.",
-    cause: "The most common cause is a `useEffect` that updates a state variable, but that state variable is also in the dependency array. It also happens if you call `setState` directly inside the render function.",
+    cause: "The most common cause is calling a function directly in an event handler, like `<button onClick={setCount(count + 1)}>`. This runs on every render, causing an infinite loop. Another cause is a `useEffect` that updates a state variable that is also in its dependency array.",
     badCode: `const [count, setCount] = useState(0);\n\nuseEffect(() => {\n  setCount(count + 1);\n}, [count]); // Infinite loop!`,
     goodCode: `const [count, setCount] = useState(0);\n\nuseEffect(() => {\n  setCount(c => c + 1);\n}, []); // Runs only once on mount`,
     steps: [

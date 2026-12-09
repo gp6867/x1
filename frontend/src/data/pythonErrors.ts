@@ -454,7 +454,7 @@ export const pythonErrors: PythonError[] = [
       "Check your IDE's Python interpreter"
     ],
     faqs: [
-      { q: "Why did pip install bs4 not work?", a: "The official package is named beautifulsoup4. The bs4 package on PyPI is a placeholder." },
+      { q: "Why did pip install bs4 not work?", a: "The official package is named beautifulsoup4. While `pip install bs4` sometimes works as a wrapper, it often fails or points to an old version." },
       { q: "Do I need lxml?", a: "Not required, but lxml is much faster than the built-in html.parser. Install it with `pip install lxml`." },
       { q: "How do I parse XML with BeautifulSoup?", a: "Pass 'xml' as the second argument: `BeautifulSoup(xml_string, 'xml')`. You will need lxml installed." }
     ],
@@ -480,7 +480,7 @@ export const pythonErrors: PythonError[] = [
     faqs: [
       { q: "I installed pandas but it still fails in Jupyter.", a: "Jupyter may be using a different kernel. Run `import sys; sys.executable` to see which Python Jupyter uses." },
       { q: "Does pandas work on Python 3.12?", a: "Yes, pandas 2.1+ supports Python 3.12. Make sure you are installing a recent version." },
-      { q: "Why is pandas so large?", a: "Pandas bundles many dependencies like NumPy and dateutil. It is a heavy but powerful data analysis library." }
+      { q: "Why is pandas so large?", a: "Pandas is a large library because it includes many C-extensions for fast data processing and depends on NumPy." }
     ],
     related: ['modulenotfounderror-no-module-named-numpy', 'modulenotfounderror-no-module-named'],
     searchKeywords: ["no module named pandas", "pip install pandas", "python pandas error", "pandas module not found"]
@@ -541,13 +541,13 @@ export const pythonErrors: PythonError[] = [
     metaDescription: "Fix ModuleNotFoundError: No module named 'torch'. Install PyTorch with the right pip command for your OS, Python version, and CPU or GPU setup.",
     shortAnswer: "PyTorch is not installed. The correct command depends on your OS and whether you have a GPU. Visit pytorch.org to get the exact command.",
     cause: "PyTorch is a large machine learning library. A plain `pip install torch` may fail or install the CPU-only version. You need the right wheel for your system.",
-    badCode: `# Might install the CPU version or fail on GPU systems\npip install torch`,
+    badCode: `# This might work, but it installs the CPU version\npip install torch`,
     goodCode: `# For CPU only (Windows/Linux):\npip install torch torchvision torchaudio\n\n# For CUDA 12.1:\npip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121`,
     steps: [
       "Go to pytorch.org and use the official installation selector",
       "Copy the command for your OS and CUDA version",
       "Run it in your terminal",
-      'Verify: `python -c "import torch; print(torch.__version__)"`'
+      "Verify: `python -c \"import torch; print(torch.__version__)\"`"
     ],
     faqs: [
       { q: "Why is torch so large?", a: "PyTorch bundles CUDA libraries and many native extensions. The download can be several gigabytes." },
@@ -588,7 +588,7 @@ export const pythonErrors: PythonError[] = [
     metaTitle: "IndexError: tuple index out of range - Causes and Fix",
     metaDescription: "Fix IndexError: tuple index out of range. See why it happens with function return values and database rows, with working code and safe access patterns.",
     shortAnswer: "A tuple has fewer elements than the index you are trying to access. Tuples are 0-indexed, so accessing index 2 on a tuple with 2 elements raises this error.",
-    cause: "This often happens when a function returns a tuple, but it returns fewer items than expected. For example, a DB query might return only one column instead of two.",
+    cause: "This often happens when a function returns a tuple, but it returns fewer items than expected. For example, a DB query might return only one column instead of two. Another common case is accessing NumPy array dimensions like `arr.shape[2]` when the array only has 2 dimensions.",
     badCode: `t = (1, 2)\nprint(t[2])\n# IndexError: tuple index out of range`,
     goodCode: `t = (1, 2)\nif len(t) > 2:\n    print(t[2])\n\n# Or safely check:\nprint(t[2] if len(t) > 2 else None)`,
     steps: [
@@ -612,7 +612,7 @@ export const pythonErrors: PythonError[] = [
     metaTitle: "IndexError: string index out of range - Causes and Fix",
     metaDescription: "Fix IndexError: string index out of range. Learn the off-by-one and empty-string cases, with working code and safe ways to read characters.",
     shortAnswer: "You are trying to access a character in a string using an index that is larger than the string's length. Strings are 0-indexed.",
-    cause: "This often happens in loops where the index goes one step too far (`<= len(s)` instead of `< len(s)`), or when trying to access the first character of an empty string.",
+    cause: "This often happens in loops where the index goes one step too far (`<= len(s)` instead of `< len(s)`). It is also very common when reading a file with blank lines (`line[0]`) or when a user presses Enter without typing anything (`input()[0]`).",
     badCode: `s = "hello"\nprint(s[5])\n# IndexError: string index out of range`,
     goodCode: `s = "hello"\nif len(s) > 5:\n    print(s[5])\n\n# Or use safe slicing:\nprint(s[5:6]) # Returns empty string`,
     steps: [
@@ -799,7 +799,7 @@ export const pythonErrors: PythonError[] = [
     metaTitle: "UnicodeDecodeError: 'utf-8' codec can't decode byte - Fix",
     metaDescription: "Fix UnicodeDecodeError: 'utf-8' codec can't decode byte. Find the real file encoding, open files with the right encoding, and handle errors safely.",
     shortAnswer: "You are trying to read a file that is not encoded in UTF-8, or the file is corrupted. You need to specify the correct encoding when opening it.",
-    cause: "Python 3 assumes files are UTF-8. If the file was created on an older Windows system (often 'cp1252' or 'latin-1') or is a binary file, UTF-8 decoding fails.",
+    cause: "Python 3 uses different default encodings based on your OS (UTF-8 on Linux/Mac, but cp1252 on Windows). If the file is encoded differently (or is UTF-16), decoding fails.",
     badCode: `with open('data.csv', 'r') as f:\n    content = f.read()\n# UnicodeDecodeError: 'utf-8' codec can't decode byte...`,
     goodCode: `# Try a different encoding\nwith open('data.csv', 'r', encoding='latin-1') as f:\n    content = f.read()\n\n# Or ignore errors (not recommended for data)\nwith open('data.csv', 'r', encoding='utf-8', errors='ignore') as f:\n    content = f.read()`,
     steps: [
