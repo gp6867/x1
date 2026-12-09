@@ -189,8 +189,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Working regex to validate Indian mobile numbers with or without +91 or 0. Examples in JavaScript, Python and PHP, with edge cases.",
     shortAnswer: "This regex validates standard 10-digit Indian mobile numbers. It allows an optional +91 or 0 prefix and ensures the number starts with 6, 7, 8, or 9.",
     explanation: "^(\\+91[\\-\\s]?)? optionally matches +91 or 91 with an optional space/dash. [0]? matches an optional leading zero. [6789] ensures the number starts with a valid digit (6-9), and \\d{9} matches the remaining 9 digits.",
-    goodCode: `// JavaScript\nconst inMobileRegex = /^(\\+91[\\-\\s]?)?[0]?(91)?[6789]\\d{9}$/;\nconsole.log(inMobileRegex.test("+91 9876543210")); // true\nconsole.log(inMobileRegex.test("09876543210")); // true`,
-    badCode: `// BAD: Allows numbers starting with 1, 2, 3, 4, 5\nconst badRegex = /^\d{10}$/;`,
+    goodCode: `/^(?:(?:\+|00)?91[\s-]?|0)?[6-9]\d{9}$/`,
+    badCode: `/^\d{10}$/`,
     faqs: [
       { q: "Does this validate only Indian numbers?", a: "Yes, because Indian mobile numbers always start with 6, 7, 8, or 9." },
       { q: "How to validate without +91?", a: "Remove the optional +91 part: `/^[6789]\d{9}$/`." }
@@ -223,8 +223,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Regex to check the format of a 15-character GSTIN. JavaScript and Python examples, and why a regex cannot confirm that a GSTIN is registered.",
     shortAnswer: "This regex validates the 15-character GSTIN format: 2 digits (state code), 10-character PAN, 1 entity code, 'Z' by default, and 1 checksum character.",
     explanation: "GSTIN is 15 characters long. First 2 digits are state code, next 10 are PAN, 13th is entity number, 14th is 'Z', and 15th is a checksum.",
-    goodCode: `// JavaScript\nconst gstRegex = /^\d{2}[A-Z]{5}\d{4}[A-Z]{1}[A-Z\d]{1}[Z]{1}[A-Z\d]{1}$/;\nconsole.log(gstRegex.test("22AAAAA0000A1Z5")); // true`,
-    badCode: `// BAD: Missing the 'Z' check\nconst badRegex = /^[0-9A-Z]{15}$/;`,
+    goodCode: `/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/`,
+    badCode: `/^[0-9A-Z]{15}$/`,
     faqs: [
       { q: "Does this validate the checksum?", a: "No. The 15th character is a checksum, but regex cannot calculate it. You need a custom algorithm to verify it." },
       { q: "What does 'Z' stand for in GSTIN?", a: "It is the default character for the 14th position as of now." }
@@ -308,8 +308,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Regex to validate dd/mm/yyyy dates with JavaScript and Python examples. Learn why a regex alone can't catch invalid dates like 31/02/2024.",
     shortAnswer: "This regex validates the structure of a dd/mm/yyyy date. It ensures the day is 01-31, the month is 01-12, and the year is 4 digits.",
     explanation: "It uses groups to restrict the day (01-31) and month (01-12). However, it cannot check if the date actually exists (e.g., 31/02/2024 passes but is invalid).",
-    goodCode: `// JavaScript\nconst dateRegex = /^(0[1-9]|[12][0-9]|3[01])\\/(0[1-9]|1[0-2])\\/\\d{4}$/;\nconsole.log(dateRegex.test("23/01/2027")); // true\nconsole.log(dateRegex.test("32/01/2027")); // false`,
-    badCode: `// BAD: Accepts 99/99/9999\nconst badRegex = /^\d{2}\/\d{2}\/\d{4}$/;`,
+    goodCode: `/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/\d{4}$/`,
+    badCode: `/^\d{2}\/\d{2}\/\d{4}$/`,
     faqs: [
       { q: "Can this check for leap years?", a: "No. Regex cannot calculate leap years. You need a date library for that." },
       { q: "How to validate yyyy-mm-dd?", a: "Swap the groups: `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$`." }
@@ -325,8 +325,8 @@ export const regexExamples: RegexExample[] = [
     metaDescription: "Working Python regex to validate email addresses with the re module. Examples, edge cases and why you should still confirm by sending a verification email.",
     shortAnswer: "This is the standard email regex adapted for Python's `re` module. It validates the basic structure of an email address.",
     explanation: "Python's `re.match()` or `re.fullmatch()` can be used. `re.fullmatch()` is better as it ensures the entire string matches the pattern.",
-    goodCode: `import re\n\npattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"\nemail = "test@example.com"\n\nif re.fullmatch(pattern, email):\n    print("Valid Email")`,
-    badCode: `import re\n\n# BAD: Uses re.match without checking full string\npattern = r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}"\nif re.match(pattern, "test@example.com garbage"):\n    print("Matched!") # This will match even with garbage at the end`,
+    goodCode: `^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}$`,
+    badCode: `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`,
     faqs: [
       { q: "What is the difference between re.match and re.fullmatch?", a: "re.match() only checks the beginning of the string. re.fullmatch() checks the entire string." },
       { q: "Is regex enough for email validation?", a: "No. Regex only checks the format. The only real validation is sending a verification email." }

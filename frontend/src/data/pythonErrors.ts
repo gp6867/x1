@@ -541,7 +541,7 @@ export const pythonErrors: PythonError[] = [
     metaDescription: "Fix ModuleNotFoundError: No module named 'torch'. Install PyTorch with the right pip command for your OS, Python version, and CPU or GPU setup.",
     shortAnswer: "PyTorch is not installed. The correct command depends on your OS and whether you have a GPU. Visit pytorch.org to get the exact command.",
     cause: "PyTorch is a large machine learning library. A plain `pip install torch` may fail or install the CPU-only version. You need the right wheel for your system.",
-    badCode: `# This might work, but it installs the CPU version\npip install torch`,
+    badCode: `# Might install the CPU version or fail on GPU systems\npip install torch`,
     goodCode: `# For CPU only (Windows/Linux):\npip install torch torchvision torchaudio\n\n# For CUDA 12.1:\npip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121`,
     steps: [
       "Go to pytorch.org and use the official installation selector",
@@ -666,7 +666,7 @@ export const pythonErrors: PythonError[] = [
     steps: [
       "Check the DataFrame length: `len(df)`",
       "Remember that `.iloc[]` is 0-indexed",
-      "Use `.iloc[-1]` to access the last row safely",
+      "If filtering, reset the index: `df = df.reset_index(drop=True)`",
       "If filtering, reset the index: `df = df.reset_index(drop=True)`"
     ],
     faqs: [
@@ -760,8 +760,7 @@ export const pythonErrors: PythonError[] = [
     steps: [
       "Identify where you are using a list as a key in a dict or a set.",
       "Change the list to a tuple using `tuple(my_list)`.",
-      "If you are using a set, add items one by one using `.add()`.",
-      "Ensure any nested objects are also immutable."
+            "Ensure any nested objects are also immutable."
     ],
     faqs: [
       { q: "What does 'hashable' mean?", a: "An object is hashable if it never changes during its lifetime. Integers, strings, and tuples are hashable. Lists are not." },
