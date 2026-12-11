@@ -246,5 +246,14 @@
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
-  </body>
+  
+    <!-- Unregister Service Worker to prevent WebView reload loops -->
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function(registrations) {
+          for(let registration of registrations) { registration.unregister(); }
+        });
+      }
+    </script>
+</body>
 </html>
