@@ -250,7 +250,7 @@ const Chat: React.FC = () => {
         canonical="https://www.xoneai.in/chat"
         robots={chatIdFromUrl ? "noindex, follow" : "index, follow"}
       />
-      <div className={`app ${isDarkMode ? 'dark' : ''}`}>
+      <div className={`app h-[100dvh] ${isDarkMode ? 'dark' : ''}`}>
         <Sidebar isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen(!isSidebarOpen)} />
         <div className="main-content">
           <ChatHeader onMenuClick={() => setIsSidebarOpen(!isSidebarOpen)} onThemeToggle={toggleTheme} isDarkMode={isDarkMode} userName={user?.name} showHomeButton={!token} />
