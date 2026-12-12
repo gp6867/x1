@@ -5,7 +5,6 @@ import MessageBubble from '../../components/chat/MessageBubble';
 import ChatInput from '../../components/chat/ChatInput';
 import Sidebar from '../../components/layout/Sidebar';
 import { useAuthStore } from '../../store/authStore';
-import { isInAppBrowser } from '../../utils/env';
 import SEO from '../../components/SEO';
 import axios from 'axios';
 
@@ -104,19 +103,11 @@ const Chat: React.FC = () => {
 
     // ===== GUEST MODE LOGIC (BINA LOGIN) =====
     if (!token) {
-      let count = 0;
-      try { count = parseInt(localStorage.getItem('guest_msg_count') || '0', 10); } catch (e) {}
-
-      const inApp = isInAppBrowser();
-      const limit = inApp ? 30 : 5; 
-
-      if (count >= limit) {
-        if (inApp) {
-          alert("You have reached the guest limit. For unlimited access, please open this website in Chrome or Safari.");
-        } else {
-          alert("You have reached the limit of 5 free messages. Please login or register to continue.");
-          window.location.href = '/register';
-        }
+      const count = parseInt(localStorage.getItem('guest_msg_count') || '0', 10);
+      
+      if (count >= 5) {
+        alert("You have reached the limit of 5 free messages. Please login or register to continue.");
+        window.location.href = '/register';
         return;
       }
       

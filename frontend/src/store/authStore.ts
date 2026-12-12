@@ -47,12 +47,10 @@ export const useAuthStore = create<AuthState>()(
           is_verified: user.is_verified || true
         };
         
-        // Save to localStorage (Safe for WebViews)
-        try {
-          localStorage.setItem('token', token);
-          localStorage.setItem('user', JSON.stringify(normalizedUser));
-          if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
-        } catch (e) { console.warn('Storage blocked', e); }
+        // Save to localStorage
+        localStorage.setItem('token', token);
+        localStorage.setItem('user', JSON.stringify(normalizedUser));
+        if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
         
         set({ 
           user: normalizedUser, 
@@ -66,11 +64,9 @@ export const useAuthStore = create<AuthState>()(
       },
       
       logout: () => {
-        try {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          localStorage.removeItem('refreshToken');
-        } catch (e) {}
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('refreshToken');
         set({ 
           user: null, 
           token: null, 
@@ -81,13 +77,10 @@ export const useAuthStore = create<AuthState>()(
       },
 
       rehydrate: () => {
-        // Check localStorage (Safe for WebViews)
-        let storedToken = null, storedUser = null, storedRefreshToken = null;
-        try {
-          storedToken = localStorage.getItem('token');
-          storedUser = localStorage.getItem('user');
-          storedRefreshToken = localStorage.getItem('refreshToken');
-        } catch (e) { console.warn('Storage blocked on rehydrate', e); }
+        // Check localStorage directly
+        const storedToken = localStorage.getItem('token');
+        const storedUser = localStorage.getItem('user');
+        const storedRefreshToken = localStorage.getItem('refreshToken');
         
         console.log('💧 Rehydrating - token:', storedToken, 'user:', storedUser);
         
