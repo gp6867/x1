@@ -123,7 +123,7 @@ const Home: React.FC = () => {
         schema={faqSchema}
       />
 
-      <div className="min-h-screen w-full bg-white dark:bg-slate-950">
+      <div className="h-screen overflow-y-auto bg-white dark:bg-slate-950">
         {/* Header */}
         <header className="border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
@@ -218,7 +218,7 @@ const Home: React.FC = () => {
                 Free · No credit card
               </div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-5xl font-bold text-slate-900 dark:text-white mb-4 leading-tight tracking-tight break-words">
+              <h1 className="text-3xl md:text-5xl font-bold text-slate-900 dark:text-white mb-4 leading-tight tracking-tight">
                 Your AI that actually remembers you.
               </h1>
 

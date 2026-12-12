@@ -77,7 +77,7 @@ const ChatNew: React.FC = () => {
   };
 
   return (
-    <div className={`app h-[100dvh] ${isDarkMode ? 'dark' : 'light'}`}>
+    <div className={`app ${isDarkMode ? 'dark' : 'light'}`}>
       <Sidebar isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen(!isSidebarOpen)} />
       
       <div className="main-content">
