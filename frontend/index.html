@@ -246,5 +246,34 @@
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>
-  </body>
+  
+    <!-- Open in Chrome Popup (Only for Facebook) -->
+    <script>
+      (function() {
+        var ua = navigator.userAgent || navigator.vendor || window.opera;
+        
+        // ONLY Facebook (FBAN/FBAV) and Messenger. Instagram is EXCLUDED.
+        var isFacebook = /FBAN|FBAV|FB_IAB/i.test(ua);
+        var isInstagram = /Instagram/i.test(ua);
+
+        if (isFacebook && !isInstagram) {
+          var isAndroid = /Android/i.test(ua);
+          
+          if (isAndroid) {
+            // Android: Show confirm popup to open Chrome
+            var openChrome = confirm("For the best experience, please open this site in Google Chrome. Click OK to open.");
+            if (openChrome) {
+              var host = window.location.host;
+              var path = window.location.pathname;
+              window.location.href = 'intent://' + host + path + '#Intent;scheme=https;package=com.android.chrome;end';
+            }
+          } else {
+            // iPhone: Show alert with instructions
+            alert("For the best experience, please tap the three dots (...) at the top right and select 'Open in Safari'.");
+          }
+        }
+      })();
+    </script>
+
+</body>
 </html>
