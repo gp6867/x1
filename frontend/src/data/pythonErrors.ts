@@ -332,7 +332,7 @@ export const pythonErrors: PythonError[] = [
     steps: [
       "Check if the regex pattern is actually present in the string you are searching.",
       "Add an if statement to verify the match object is not None before calling .group().",
-      "Test your regex pattern on a site like regex101.com to ensure it matches correctly.",
+      "Test your regex pattern with real sample strings to ensure it matches correctly.",
       "Make sure you are using the right function: re.search() looks anywhere in the string, while re.match() only looks at the beginning."
     ],
     faqs: [

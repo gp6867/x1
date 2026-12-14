@@ -108,7 +108,7 @@ const InlineErrorFixer: React.FC<InlineErrorFixerProps> = ({
       )}
 
       <div className="mt-4 flex items-center gap-1.5 text-xs text-slate-600">
-        <Shield size={14} /> AI suggestions can be wrong. Review and test before applying.
+        <Shield size={14} /> MonsterX AI is an AI and can make mistakes. Please double-check responses.
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ const ToolRegexGenerator: React.FC = () => {
               AI Regex Generator from Plain English
             </h1>
             <p className="text-slate-600 dark:text-slate-400">
-              Describe what you want to match in plain English. Our AI proposes a regex pattern and explains how it works. Always test on regex101 before using in production.
+              Describe what you want to match in plain English. Our AI proposes a regex pattern and explains how it works. MonsterX AI is an AI and can make mistakes. Please double-check responses.
             </p>
           </div>
 
@@ -119,7 +119,7 @@ const ToolRegexGenerator: React.FC = () => {
                   <ReactMarkdown remarkPlugins={[remarkGfm]}>{result}</ReactMarkdown>
                 </div>
               <p className="px-6 pb-4 text-xs text-slate-500 dark:text-slate-500 border-t border-slate-200 dark:border-slate-800 pt-4">
-                Test the pattern on regex101.com before using it in production. AI suggestions may miss edge cases.
+                MonsterX AI is an AI and can make mistakes. Please double-check responses.
               </p>
             </div>
           )}
@@ -142,7 +142,7 @@ digits, dots, underscores,
 %, +, - before @; domain with
 letters/digits/hyphens; TLD 2+
 letters. This is a permissive
-pattern — test on regex101.`}</pre>
+pattern — double-check before production.`}</pre>
               </div>
             </div>
           </section>
@@ -153,7 +153,7 @@ pattern — test on regex101.`}</pre>
               The AI Regex Generator converts plain English into a regex pattern. Regex is powerful but easy to get wrong — one misplaced <code className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-emerald-600 dark:text-emerald-400">*</code> or a missing <code className="bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-sm font-mono text-emerald-600 dark:text-emerald-400">\</code> can break the whole pattern. Describe what you want in a normal sentence and get a pattern you can refine in JavaScript, Python, PHP, Java, Go, or any language that supports regex.
             </p>
             <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-              Each output also includes a plain-English explanation of how the pattern works. Because AI suggestions can miss edge cases, always test the pattern on regex101.com before using it in production.
+              Each output also includes a plain-English explanation of how the pattern works. MonsterX AI is an AI and can make mistakes. Please double-check responses.
             </p>
           </section>
 
@@ -192,7 +192,7 @@ pattern — test on regex101.`}</pre>
             <ol className="space-y-3 text-slate-700 dark:text-slate-300 list-decimal pl-6">
               <li><strong className="text-slate-900 dark:text-white">Describe what you want to match</strong> — in plain English, like "find dates in DD/MM/YYYY".</li>
               <li><strong className="text-slate-900 dark:text-white">Click Generate Regex</strong> — the AI proposes a pattern plus an explanation.</li>
-              <li><strong className="text-slate-900 dark:text-white">Test on regex101.com</strong> — verify with real examples before pasting into your code.</li>
+              <li><strong className="text-slate-900 dark:text-white">Test with real examples</strong> — double-check edge cases before pasting into your code.</li>
             </ol>
           </section>
 
@@ -201,7 +201,7 @@ pattern — test on regex101.`}</pre>
             <div className="space-y-6">
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-white mb-2">Can AI write a regex from plain English?</h3>
-                <p className="text-sm text-slate-600 dark:text-slate-400">For most common patterns — email, phone, URL, password, dates — yes. For complex edge cases (nested groups, lookaheads, backreferences), always test on regex101.com before production use.</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">For most common patterns — email, phone, URL, password, dates — yes. For complex edge cases (nested groups, lookaheads, backreferences), MonsterX AI is an AI and can make mistakes. Please double-check responses.</p>
               </div>
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-white mb-2">Which regex flavours are supported?</h3>

@@ -103,7 +103,7 @@ const ToolPythonFixer: React.FC = () => {
               <h3 className="font-bold text-slate-900 dark:text-white mb-4 border-b border-slate-200 dark:border-slate-800 pb-2">Suggested Fix</h3>
               <div className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap text-sm leading-relaxed">{result}</div>
               <p className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-500">
-                AI suggestions can be wrong. Review the fix and test it in your environment before applying to production code.
+                MonsterX AI is an AI and can make mistakes. Please double-check responses.
               </p>
             </div>
           )}

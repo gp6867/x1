@@ -162,7 +162,7 @@ const RegexExamplePage: React.FC = () => {
               </p>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Best Practices for Testing</h3>
               <p>
-                Always use a tool like the one above (or regex101.com) to test your pattern before deploying it to production. Include edge cases like empty strings, very long strings, and special characters. The examples provided in the code section above give you a solid starting point, but every application is different.
+                Always use the Live Regex Tester above to test your pattern before deploying it to production. Include edge cases like empty strings, very long strings, and special characters. MonsterX AI is an AI and can make mistakes. Please double-check responses.
               </p>
             </div>
           </section>
