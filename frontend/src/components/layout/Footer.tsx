@@ -51,6 +51,8 @@ const Footer: React.FC = () => {
           <div>
             <h4 className="font-semibold text-slate-900 dark:text-white mb-3 text-sm">Contact</h4>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+              <li>gp686771@gmail.com</li>
+              <li>hackersamrat29@gmail.com</li>
               <li>
                 <a href="mailto:" className="hover:text-emerald-600 transition break-all">
                   
