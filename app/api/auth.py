@@ -246,6 +246,42 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
         traceback.print_exc()
         return {"success": False, "message": "Server error"}
 
+# ============= VERIFY OTP (RESTORED) =============
+@router.post("/verify-otp")
+async def verify_otp(request: Request, db: Session = Depends(get_db)):
+    try:
+        data = await request.json()
+        email = data.get("email")
+        otp = data.get("otp")
+
+        if not email or not otp:
+            return {"success": False, "message": "Email and OTP required"}
+
+        now = get_utc_now()
+
+        otp_record = db.query(OTP).filter(
+            OTP.email == email,
+            OTP.type == "reset",
+            OTP.used == False,
+            OTP.otp == otp
+        ).first()
+
+        if not otp_record:
+            return {"success": False, "message": "Invalid OTP"}
+
+        expires = _naive_dt(otp_record.expires_at)
+        if expires is None or now > expires:
+            db.delete(otp_record)
+            db.commit()
+            return {"success": False, "message": "OTP expired"}
+
+        return {"success": True, "message": "OTP verified successfully"}
+
+    except Exception as e:
+        logging.error(f"Verify OTP error: {e}")
+        traceback.print_exc()
+        return {"success": False, "message": "Server error"}
+
 # ============= RESET PASSWORD (FIXED) =============
 @router.post("/reset-password")
 async def reset_password(request: Request, db: Session = Depends(get_db)):
