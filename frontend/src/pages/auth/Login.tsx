@@ -34,11 +34,13 @@ const Login = () => {
     try {
       const response = await authAPI.login(email, password);
       if (response.data.success) {
-        useAuthStore.getState().login(
-          response.data.user,
-          response.data.token,
-          response.data.refreshToken
-        );
+        localStorage.setItem('token', response.data.token);
+        localStorage.setItem('user', JSON.stringify(response.data.user));
+        if (response.data.refreshToken) {
+          localStorage.setItem('refreshToken', response.data.refreshToken);
+        }
+        // ✅ NAYI LINE (sirf ADD): store ko localStorage se sync karo
+        useAuthStore.getState().rehydrate();
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => { navigate('/chat'); }, 1500);
       } else { setError(response.data.message || 'Invalid credentials'); }
