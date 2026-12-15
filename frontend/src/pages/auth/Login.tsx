@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, AlertCircle, Loader, Eye, EyeOff, CheckCircle } from 'lucide-react';
 import { authAPI } from '../../services/api';
+import { useAuthStore } from '../../store/authStore';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -33,8 +34,11 @@ const Login = () => {
     try {
       const response = await authAPI.login(email, password);
       if (response.data.success) {
-        localStorage.setItem('token', response.data.token);
-        localStorage.setItem('user', JSON.stringify(response.data.user));
+        useAuthStore.getState().login(
+          response.data.user,
+          response.data.token,
+          response.data.refreshToken
+        );
         setSuccess('Login successful! Redirecting...');
         setTimeout(() => { navigate('/chat'); }, 1500);
       } else { setError(response.data.message || 'Invalid credentials'); }
