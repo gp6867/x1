@@ -1,5 +1,5 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ArrowLeft, Calendar, Clock, User } from 'lucide-react';
@@ -12,6 +12,7 @@ const BlogPost: React.FC = () => {
   const navigate = useNavigate();
   
   const post = blogPosts.find(p => p.slug === slug);
+  const relatedPosts = blogPosts.filter(p => p.slug !== slug).slice(0, 2);
 
   if (!post) {
     return (
@@ -140,6 +141,29 @@ const BlogPost: React.FC = () => {
           </div>
 
           {/* CTA */}
+          {/* Related Blogs */}
+          {relatedPosts.length > 0 && (
+            <section className="mt-12 mb-12">
+              <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Related Blogs</h2>
+              <div className="grid md:grid-cols-2 gap-4">
+                {relatedPosts.map(related => (
+                  <Link
+                    key={related.slug}
+                    to={`/blog/${related.slug}`}
+                    className="block p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-emerald-300 dark:hover:border-emerald-700 hover:shadow-md transition group"
+                  >
+                    <span className="text-xs font-bold text-emerald-600 uppercase tracking-wide">{related.category}</span>
+                    <h3 className="font-bold text-slate-900 dark:text-white mt-2 mb-2 group-hover:text-emerald-600 transition">{related.title}</h3>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2">{related.excerpt}</p>
+                    <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-600 mt-3">
+                      Read more →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
           <div className="mt-16 bg-gradient-to-br from-emerald-600 to-teal-600 rounded-2xl p-8 text-center text-white shadow-xl">
             <h3 className="text-xl font-bold mb-2">Try MonsterX AI for Free</h3>
             <p className="text-emerald-50 mb-4 text-sm">30 messages/day. No credit card required.</p>
