@@ -8,6 +8,7 @@ export interface BlogPost {
   featured?: boolean;
   author: string;
   content: string;
+  tags?: string[];
 }
 
 export const blogPosts: BlogPost[] = [
@@ -18,6 +19,7 @@ export const blogPosts: BlogPost[] = [
     excerpt: 'The story behind MonsterX AI. Why I got tired of paying $20/month for tools that forget context, and how I built a memory-powered AI using FastAPI and React.',
     date: '2026-11-20',
     category: 'Indie Hacking',
+    tags: ['indie hacker', 'build in public', 'AI coding assistant', 'FastAPI', 'React', 'ChatGPT alternative', 'AI memory', 'solo developer'],
     readTime: '8 min read',
     featured: true,
     author: 'Samrat',
@@ -83,6 +85,7 @@ If you are a developer tired of re-explaining your code to your AI, give it a tr
     excerpt: 'Discover the best free AI tools for coding, debugging, and documentation in 2027. No login required.',
     date: '2026-11-06',
     category: 'Best AI 2027',
+    tags: ['best AI tools 2027', 'free AI coding tools', 'GitHub Copilot alternative', 'AI for developers', 'developer tools 2027', 'free AI assistant', 'ChatGPT alternative 2027'],
     readTime: '7 min read',
     featured: true,
     author: 'Xone AI Team',
@@ -206,6 +209,7 @@ A: MonsterX AI, because it's free, has no login, and includes dedicated code exp
     excerpt: 'Top AI study assistant, homework helper, and coding tutor tools for college students in the USA.',
     date: '2026-11-06',
     category: 'Students',
+    tags: ['AI tools for students', 'college AI tools USA', 'free AI for students', 'AI study assistant', 'homework helper AI', 'coding tutor AI', 'AI for CS students'],
     readTime: '6 min read',
     featured: false,
     author: 'Samrat',
@@ -344,6 +348,7 @@ A: Yes. MonsterX AI's Code Explainer helps you understand algorithms, and Claude
     excerpt: 'We compare MonsterX AI and ChatGPT for coding tasks, debugging, and context retention. Find out which AI assistant is better for developers in 2026.',
     date: '2026-11-01',
     category: 'Comparison',
+    tags: ['MonsterX vs ChatGPT', 'ChatGPT alternative for coding', 'AI coding assistant comparison', 'free AI alternative', 'ChatGPT vs AI memory', 'best free AI for coding'],
     readTime: '7 min read',
     author: 'Xone AI Team',
     content: `
@@ -473,6 +478,7 @@ A: MonsterX AI's [AI Code Explainer](https://www.xoneai.in/tools/code-explainer)
     excerpt: 'Stop wasting hours on Python errors. Learn how to use AI assistants like MonsterX AI to debug your code in seconds, with real examples.',
     date: '2026-10-30',
     category: 'Tutorial',
+    tags: ['AI Python debugging', 'Python error fixer', 'debug Python with AI', 'Python traceback fix', 'Python TypeError fix', 'free Python debugger', 'fix Python error online'],
     readTime: '6 min read',
     author: 'Samrat',
     content: `
@@ -645,6 +651,7 @@ A: Yes. Ask "Explain why this happened" and the AI will give you tips to avoid i
     excerpt: 'Context windows are temporary. Real memory is permanent. Here is why MonsterX AI is building the future of personalized AI.',
     date: '2026-10-25',
     category: 'Insights',
+    tags: ['AI memory', 'persistent memory AI', 'why AI forgets', 'context window vs memory', 'AI with memory', 'long-term AI memory', 'AI personalization'],
     readTime: '6 min read',
     author: 'Xone AI Team',
     content: `
@@ -753,6 +760,7 @@ Memory works with our [Python Error Fixer](https://www.xoneai.in/tools/python-er
     excerpt: 'From coding help to essay writing, here are the best free AI tools every student should use this year.',
     date: '2026-10-20',
     category: 'Productivity',
+    tags: ['free AI tools', 'AI tools for students', 'AI for college', 'best free AI 2026', 'study AI tools', 'AI homework helper', 'free AI for students'],
     readTime: '6 min read',
     author: 'Samrat',
     content: `

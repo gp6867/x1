@@ -27,6 +27,22 @@ const BlogPost: React.FC = () => {
     );
   }
 
+  // ✅ Auto-generate SEO keywords from tags + category + defaults
+  const postKeywords = [
+    ...(post.tags || []),
+    post.category,
+    'MonsterX AI',
+    'Xone AI',
+    'free AI tools',
+    'AI coding assistant',
+    'AI blog'
+  ].filter((v, i, a) => a.indexOf(v) === i && v).join(', ');
+
+  // ✅ Description with safe fallback (never undefined)
+  const postDescription = (post.excerpt && post.excerpt.trim().length > 0)
+    ? post.excerpt
+    : `Read "${post.title}" on MonsterX AI Blog. Free AI tools, coding tutorials, and guides for developers.`;
+
   // ✅ Advanced GEO Schema: BlogPosting + BreadcrumbList
   const articleSchema = {
     '@context': 'https://schema.org',
@@ -34,7 +50,7 @@ const BlogPost: React.FC = () => {
       {
         '@type': 'BlogPosting',
         headline: post.title,
-        description: post.excerpt,
+        description: postDescription,
         author: {
           '@type': 'Person',
           name: post.author,
@@ -54,7 +70,8 @@ const BlogPost: React.FC = () => {
           '@type': 'WebPage',
           '@id': `https://www.xoneai.in/blog/${post.slug}`
         },
-        image: 'https://www.xoneai.in/og-image.png'
+        image: 'https://www.xoneai.in/og-image.png',
+        keywords: postKeywords
       },
       {
         '@type': 'BreadcrumbList',
@@ -86,7 +103,8 @@ const BlogPost: React.FC = () => {
     <>
       <SEO
         title={`${post.title} — MonsterX AI Blog`}
-        description={post.excerpt}
+        description={postDescription}
+        keywords={postKeywords}
         canonical={`https://www.xoneai.in/blog/${post.slug}`}
         type="article"
         schema={articleSchema}
@@ -111,11 +129,17 @@ const BlogPost: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 dark:text-white mb-6 leading-tight">
               {post.title}
             </h1>
-            <div className="flex items-center justify-center gap-6 text-sm text-slate-500 flex-wrap">
+            <div className="flex items-center justify-center gap-6 text-sm text-slate-500 flex-wrap mb-6">
               <span className="flex items-center gap-1.5"><User size={14} /> {post.author}</span>
               <span className="flex items-center gap-1.5"><Calendar size={14} /> {post.date}</span>
               <span className="flex items-center gap-1.5"><Clock size={14} /> {post.readTime}</span>
             </div>
+            {/* ✅ Visible excerpt for SEO + user clarity */}
+            {post.excerpt && post.excerpt.trim().length > 0 && (
+              <p className="text-base md:text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl mx-auto italic">
+                {post.excerpt}
+              </p>
+            )}
           </div>
 
           {/* Article Content */}
@@ -140,7 +164,6 @@ const BlogPost: React.FC = () => {
             </ReactMarkdown>
           </div>
 
-          {/* CTA */}
           {/* Related Blogs */}
           {relatedPosts.length > 0 && (
             <section className="mt-12 mb-12">
