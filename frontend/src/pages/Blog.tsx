@@ -8,12 +8,66 @@ import Footer from '../components/layout/Footer';
 const Blog: React.FC = () => {
   const navigate = useNavigate();
 
+  // ✅ Advanced SEO keywords for blog listing page
+  const blogKeywords = [
+    'AI coding blog',
+    'Python error fixes',
+    'AI tools for developers',
+    'free AI tutorials',
+    'regex examples',
+    'MonsterX AI blog',
+    'Xone AI blog',
+    'coding tutorials',
+    'AI for students',
+    'Python debugging',
+    'AI coding assistant',
+    'ChatGPT alternatives',
+    'free AI tools 2027',
+    'developer productivity',
+    'indie hacker blog'
+  ].join(', ');
+
+  // ✅ JSON-LD Schema: Blog + ItemList (Google ko saare posts ki list milegi)
+  const blogSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'Blog',
+    name: 'MonsterX AI Blog',
+    description: 'Free AI coding tutorials, Python error fixes, regex examples, and developer productivity tips.',
+    url: 'https://www.xoneai.in/blog',
+    publisher: {
+      '@type': 'Organization',
+      name: 'MonsterX AI',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://www.xoneai.in/favicon-512.png'
+      }
+    },
+    blogPost: blogPosts.map(post => ({
+      '@type': 'BlogPosting',
+      headline: post.title,
+      description: post.excerpt,
+      url: `https://www.xoneai.in/blog/${post.slug}`,
+      datePublished: post.date,
+      author: {
+        '@type': 'Person',
+        name: post.author
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'MonsterX AI'
+      }
+    }))
+  };
+
   return (
     <>
       <SEO
-        title="Blog — MonsterX AI"
-        description="Tutorials, comparisons, and productivity tips for MonsterX AI."
+        title="AI Coding Blog — Python Fixes, Tools & Tutorials | MonsterX AI"
+        description="Free AI coding tutorials, Python error fixes, regex examples, and developer productivity tips. Learn to code faster with AI tools from Xone AI."
+        keywords={blogKeywords}
         canonical="https://www.xoneai.in/blog"
+        type="website"
+        schema={blogSchema}
       />
 
       <div className="h-screen overflow-y-auto bg-white dark:bg-slate-950">
@@ -31,8 +85,12 @@ const Blog: React.FC = () => {
             <h1 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-3">
               MonsterX AI Blog
             </h1>
-            <p className="text-lg text-slate-600 dark:text-slate-400">
+            <p className="text-lg text-slate-600 dark:text-slate-400 mb-4">
               Thoughts on AI, coding, and building a product in public.
+            </p>
+            {/* ✅ Keyword-rich intro for SEO + user context */}
+            <p className="text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+              Free tutorials on <strong>Python error fixing</strong>, <strong>AI coding assistants</strong>, <strong>regex patterns</strong>, and <strong>developer productivity</strong>. Learn how to debug code faster, write better prompts, and use AI tools like MonsterX AI for your projects. New guides every week covering <strong>ChatGPT alternatives</strong>, <strong>free AI tools for students</strong>, and <strong>best AI for developers in 2027</strong>.
             </p>
           </div>
 
