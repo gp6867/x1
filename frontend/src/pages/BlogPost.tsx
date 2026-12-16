@@ -11,8 +11,8 @@ const BlogPost: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   
-  const post = blogPosts.find(p => p.slug === slug);
-  const relatedPosts = blogPosts.filter(p => p.slug !== slug).slice(0, 2);
+  const post = blogPosts.find(p => p && p.slug === slug);
+  const relatedPosts = blogPosts.filter(p => p && p.slug !== slug).slice(0, 2);
 
   if (!post) {
     return (

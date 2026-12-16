@@ -197,7 +197,7 @@ A: MonsterX AI, because it's free, has no login, and includes dedicated code exp
 - [MonsterX AI vs ChatGPT for Coding](https://www.xoneai.in/blog/monsterx-vs-chatgpt-for-coding)
 - [Best AI Tools for College Students (USA)](https://www.xoneai.in/blog/best-ai-tools-for-college-students-usa)
     `
-  },,
+  },
 
   // ===== TIER 4: STUDENTS / COLLEGE (USA) =====
     {
@@ -335,7 +335,7 @@ A: Yes. MonsterX AI's Code Explainer helps you understand algorithms, and Claude
 - [Best Free AI Tools for Developers in 2027](https://www.xoneai.in/blog/best-free-ai-tools-for-developers-2027)
 - [Best Free AI Tools for Students](https://www.xoneai.in/blog/best-free-ai-tools-for-students)
     `
-  },,
+  },
 
   // ===== PURANE BLOGS (Same as before) =====
     {
@@ -466,7 +466,7 @@ A: MonsterX AI's [AI Code Explainer](https://www.xoneai.in/tools/code-explainer)
 - [Why Memory is the Future of AI](https://www.xoneai.in/blog/why-ai-needs-memory)
 - [Best Free AI Tools for Developers in 2027](https://www.xoneai.in/blog/best-free-ai-tools-for-developers-2027)
     `
-  },,
+  },
     {
     slug: 'how-to-use-ai-for-python-debugging',
     title: 'How to Use AI for Python Debugging (Step-by-Step)',
@@ -638,7 +638,7 @@ A: AI is faster for specific tracebacks (2-5 seconds). StackOverflow is better f
 **Q: Can AI explain how to prevent the error?**
 A: Yes. Ask "Explain why this happened" and the AI will give you tips to avoid it in the future.
     `
-  },,
+  },
     {
     slug: 'why-ai-needs-memory',
     title: 'Why Memory is the Future of AI Assistants',
@@ -746,7 +746,7 @@ Memory works with our [Python Error Fixer](https://www.xoneai.in/tools/python-er
 - [How I Built My Own AI Coding Assistant](https://www.xoneai.in/blog/how-i-built-my-own-ai-coding-assistant)
 - [MonsterX AI vs ChatGPT for Coding](https://www.xoneai.in/blog/monsterx-vs-chatgpt-for-coding)
     `
-  },,
+  },
     {
     slug: 'best-free-ai-tools-for-students',
     title: 'Top 5 Free AI Tools for Students in 2026',
