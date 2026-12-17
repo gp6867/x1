@@ -106,6 +106,8 @@ const ROUTE_MAP = {
   '/python-errors/modulenotfounderror-no-module-named-sklearn': '/python-errors/modulenotfounderror-no-module-named-sklearn',
   '/python-errors/modulenotfounderror-no-module-named-bs4': '/python-errors/modulenotfounderror-no-module-named-bs4',
   '/regex-examples/ifsc-code-india': '/regex-examples/ifsc-code-india',
+  '/blog/best-ai-coding-assistant-for-beginners-usa': '/blog/best-ai-coding-assistant-for-beginners-usa',
+  '/blog/ai-code-review-tools-guide-2027': '/blog/ai-code-review-tools-guide-2027',
 };
 
 const PORT = 4173;
