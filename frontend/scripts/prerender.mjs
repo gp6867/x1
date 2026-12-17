@@ -108,6 +108,14 @@ const ROUTE_MAP = {
   '/regex-examples/ifsc-code-india': '/regex-examples/ifsc-code-india',
   '/blog/best-ai-coding-assistant-for-beginners-usa': '/blog/best-ai-coding-assistant-for-beginners-usa',
   '/blog/ai-code-review-tools-guide-2027': '/blog/ai-code-review-tools-guide-2027',
+  '/blog/ai-coding-agents-guide-2027': '/blog/ai-coding-agents-guide-2027',
+  '/blog/ai-powered-coding-assistant-guide-2027': '/blog/ai-powered-coding-assistant-guide-2027',
+  '/blog/ai-for-python-developers-2027': '/blog/ai-for-python-developers-2027',
+  '/blog/ai-for-react-developers-2027': '/blog/ai-for-react-developers-2027',
+  '/blog/ai-sql-query-generator-guide-2027': '/blog/ai-sql-query-generator-guide-2027',
+  '/blog/ai-code-documentation-generator-2027': '/blog/ai-code-documentation-generator-2027',
+  '/blog/free-ai-code-generator-no-login-2027': '/blog/free-ai-code-generator-no-login-2027',
+  '/blog/ai-prompt-engineering-for-coding-2027': '/blog/ai-prompt-engineering-for-coding-2027',
 };
 
 const PORT = 4173;
