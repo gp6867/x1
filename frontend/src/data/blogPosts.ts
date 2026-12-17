@@ -1800,8 +1800,8 @@ Python is famous for its clear syntax, but its error messages are often cryptic.
 For each of these, MonsterX AI has a dedicated error page with a fix, code examples, and FAQ. The [Python Errors Hub](https://www.xoneai.in/python-errors) lists all 20+ error pages.
 
 **Real example:**
-- Paste: `TypeError: can only concatenate str (not "int") to str`
-- AI suggests: wrap the int with `str()` or use an f-string
+- Paste: \`TypeError: can only concatenate str (not "int") to str\`
+- AI suggests: wrap the int with \`str()\` or use an f-string
 - AI explains: "Python is strongly typed — no automatic int-to-str conversion"
 
 ## How to Use AI for Python Debugging
@@ -2028,7 +2028,7 @@ Writing SQL is a common bottleneck for developers and data analysts. AI SQL gene
 **Answer-First:** To get accurate SQL, include the table names, column names, and the shape of the result you want.
 
 **Best practices:**
-1. Paste the `CREATE TABLE` schema
+1. Paste the \`CREATE TABLE\` schema
 2. Describe the output (columns, row limit)
 3. Mention the SQL dialect (Postgres, MySQL, SQLite)
 4. Ask the AI to explain the query
@@ -2045,7 +2045,7 @@ A: Yes — mention the dialect in your prompt for dialect-specific syntax.
 A: Yes — 30 messages/day, no credit card. 5 guest messages without login.
 
 **Q: Does AI understand my schema?**
-A: Yes — if you paste your `CREATE TABLE` statements, the AI will use your exact table and column names.
+A: Yes — if you paste your \`CREATE TABLE\` statements, the AI will use your exact table and column names.
 
 **Q: Which free AI tool should USA developers use for SQL?**
 A: MonsterX AI — free 30 messages/day with memory of your schema.
