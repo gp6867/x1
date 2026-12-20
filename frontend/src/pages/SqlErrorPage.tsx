@@ -145,28 +145,34 @@ const SqlErrorPage: React.FC = () => {
             </div>
           </section>
 
-          <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
-            <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Deep Dive: Mastering {error.title}</h2>
-            <div className="space-y-5 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
-              <p>
-                Encountering <strong>{error.title}</strong> is a common hurdle for developers and data engineers. This error is rarely just a simple typo; it is usually a symptom of a schema mismatch, a data-integrity gap, or an unhandled edge case in your application logic.
-              </p>
-              <p>
-                {error.cause}
-              </p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Real-World Scenarios and Related Searches</h3>
-              <p>
-                Developers frequently search for <strong>{error.searchKeywords?.join(', ')}</strong> when they encounter this issue. This error often happens alongside related problems like <strong>{error.related.join(', ')}</strong>. Understanding the interconnected nature of these errors is key to building a resilient database layer. Whether you are building a web app, a data pipeline, or a reporting dashboard, handling these edge cases gracefully is what separates a junior developer from a senior one.
-              </p>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white mt-6">Prevention and Best Practices</h3>
-              <p>
-                The most effective way to prevent this is to treat your schema as code. Keep migrations in version control, run them consistently across environments, and use a staging database that mirrors production. For PostgreSQL, consider enabling strict settings in CI. For MySQL, verify sql_mode and connection character sets. Always validate external inputs (API responses, CSV imports, user forms) before they reach the database.
-              </p>
-              <p>
-                Finally, always write integration tests. A test that specifically tries to trigger this error will ensure that your fix actually works and that future changes do not reintroduce the bug. Snapshot the exact error message and the fix into your test suite - it is worth the five minutes.
-              </p>
-            </div>
-          </section>
+          {error.deepDive && error.deepDive.length > 0 ? (
+            <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Debugging tips for {error.title}</h2>
+              <div className="space-y-6 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
+                {error.deepDive.map((sec, i) => (
+                  <div key={i}>
+                    <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-3">{sec.heading}</h3>
+                    {sec.blocks.map((block, j) => (
+                      <p key={j} className="mb-3" dangerouslySetInnerHTML={{
+                        __html: block
+                          .replace(/&/g, '&amp;')
+                          .replace(/</g, '&lt;')
+                          .replace(/>/g, '&gt;')
+                          .replace(/`([^`]+)`/g, '<code class="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">$1</code>')
+                      }} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : (
+            <section className="mb-12 p-6 md:p-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm">
+              <h2 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white mb-6">Debugging tips for {error.title}</h2>
+              <div className="space-y-5 text-slate-700 dark:text-slate-300 leading-relaxed text-base">
+                <p>The fastest way to solve <strong>{error.title}</strong> is to read the exact error message once. MySQL and PostgreSQL both name the object that failed - a table, a column, a constraint, or a database.</p>
+              </div>
+            </section>
+          )}
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Related SQL errors</h2>

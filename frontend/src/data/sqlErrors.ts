@@ -11,6 +11,7 @@ export interface SqlError {
   steps: string[];
   faqs: { q: string; a: string }[];
   related: string[];
+  deepDive?: { heading: string; blocks: string[] }[];
   searchKeywords?: string[];
 }
 
@@ -62,6 +63,36 @@ SELECT user, host, plugin FROM mysql.user;`,
       {q: "I set a password but the error persists. What now?", a: "You might be connecting to a different MySQL instance (Docker vs host) or the host pattern does not match. Run SELECT @@hostname, @@port; to verify you are hitting the right server."},
       {q: "Is it safe to edit the mysql.user table directly?", a: "No. Modern MySQL uses plugin-based auth. Direct edits can break authentication. Use ALTER USER, CREATE USER, GRANT, and FLUSH PRIVILEGES instead."}
     ],
+    deepDive: [
+      {
+        heading: 'Reading the 1045 message correctly',
+        blocks: [
+          `The message "Access denied for user 'root'@'localhost' (using password: YES)" has three parts: the user (root), the host it matched against (localhost), and whether a password was sent (YES/NO). The host is the most important part - MySQL has separate accounts for root@localhost, root@127.0.0.1, and root@%.`,
+          `If it says (using password: NO) but you did pass -p, MySQL could not read your password (empty env var, or -p placed after the query). If it says (using password: YES) and you did not pass -p, some config file has a stored password.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: who exists and where',
+        blocks: [
+          `Run \`SELECT user, host, plugin FROM mysql.user;\` - this shows every account and its auth plugin. On Ubuntu, root@localhost uses auth_socket (sudo mysql works without a password). On RHEL, root@localhost uses mysql_native_password.`,
+          `Compare the host column against your connection. \`mysql -h 127.0.0.1\` matches root@127.0.0.1; \`mysql -h localhost\` matches root@localhost (which uses Unix socket by default). They are different accounts.`
+        ]
+      },
+      {
+        heading: 'Docker trap: env var vs runtime',
+        blocks: [
+          `In docker-compose, MYSQL_ROOT_PASSWORD=secret sets the root password at container creation. But if your app connects as root without a password, 1045 fires. The password does not persist across restarts if the volume is not mounted.`,
+          `Fix: either read the env var into your connection config, or create an app user: \`CREATE USER 'app'@'%' IDENTIFIED BY 'x'; GRANT ALL ON appdb.* TO 'app'@'%';\`.`
+        ]
+      },
+      {
+        heading: 'Full recovery when locked out',
+        blocks: [
+          `Stop mysqld, start it with \`--skip-grant-tables --skip-networking\`. Connect locally: \`mysql -u root\`. Run \`ALTER USER 'root'@'localhost' IDENTIFIED BY 'new_pw'; FLUSH PRIVILEGES;\`. Restart normally.`,
+          `This is the procedure for MySQL 5.7+ and MariaDB 10.4+. On Windows, run mysqld.exe --skip-grant-tables --console from a different terminal.`
+        ]
+      }
+    ],
     related: ['mysql-error-1049-unknown-database', 'mysql-error-1146-table-doesnt-exist'],
     searchKeywords: ["mysql error 1045", "access denied for user root localhost", "mysql error 1045 28000", "mysql root password reset", "mysql access denied fix"]
   },
@@ -110,6 +141,36 @@ WHERE table_name = 'users';`,
       {q: "Can I use an alias in WHERE?", a: "No - PostgreSQL resolves WHERE before SELECT, so aliases created in SELECT are not yet visible. Use the full expression in WHERE, or wrap the query in a subquery."},
       {q: "What does LINE 1: SELECT ... mean in the error?", a: "It shows the exact position of the bad identifier in your query. The caret ^ points to the column name that failed."},
       {q: "I ran a migration and the column exists but 42703 still fires. Why?", a: "Two possibilities: the migration ran on a different database/environment, or the query targets a different table. Compare information_schema.columns output in the affected database."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading the 42703 message',
+        blocks: [
+          `The LINE 1: SELECT ... line shows your query, and the caret ^ points to the exact identifier that failed. If it says column "UserName" does not exist, PostgreSQL is looking for a column literally named UserName (with capitals) - which only exists if you used double quotes in CREATE TABLE.`,
+          `Unquoted identifiers fold to lowercase in PG. SELECT UserName becomes SELECT username internally. Quoted SELECT "UserName" looks for the exact case. This is the #1 cause of 42703 for developers coming from MySQL or SQL Server.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: list the actual columns',
+        blocks: [
+          `In psql: \`\\d users\` shows columns, types, and indexes. Via SQL: \`SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'users' ORDER BY ordinal_position;\`.`,
+          `Compare this exact list against your query - the mismatch is usually obvious once you see them side by side.`
+        ]
+      },
+      {
+        heading: 'Alias in WHERE: PG resolves WHERE before SELECT',
+        blocks: [
+          `A common pattern that fails: \`SELECT email AS e FROM users WHERE e = 'a@x.com';\`. PostgreSQL resolves WHERE before SELECT, so the alias e is not yet visible - you get 42703 for e.`,
+          `Fix: repeat the expression in WHERE (\`WHERE email = 'a@x.com'\`) or use a subquery (\`SELECT e FROM (SELECT email AS e FROM users) t WHERE e = 'a@x.com'\`).`
+        ]
+      },
+      {
+        heading: 'ORM gotcha: quoted identifiers',
+        blocks: [
+          `Prisma, Sequelize, and Drizzle sometimes generate quoted identifiers with case preserved ("User" table, "userName" column) when configured with camelCase naming. The migration then uses quotes, but ad-hoc SQL without quotes folds to lowercase.`,
+          `Fix: match the ORM convention. Either keep all-lowercase snake_case in migrations, or always quote identifiers in ad-hoc queries.`
+        ]
+      }
     ],
     related: ['postgresql-relation-does-not-exist', 'postgresql-duplicate-key-unique-constraint'],
     searchKeywords: ["postgresql column does not exist", "postgres error 42703", "postgresql column does not exist fix", "postgresql quoted identifier case", "postgresql alias where clause"]
@@ -160,6 +221,36 @@ SELECT * FROM users WHERE id = 1;`,
       {q: "Why does auto-increment still collide after a restore?", a: "mysqldump without full restore leaves the AUTO_INCREMENT counter behind. Set it: ALTER TABLE t AUTO_INCREMENT = (SELECT MAX(id) FROM t) + 1; or use mysqlcheck -A --auto-repair."},
       {q: "How do I know which column caused the duplicate?", a: "The error names the key: 'for key PRIMARY' means the primary key, 'for key email' means the unique index on email. Run SHOW CREATE TABLE to see which columns form that key."},
       {q: "Can I suppress duplicates per unique column?", a: "No - INSERT IGNORE applies to all unique constraints. If you want to suppress only some, write a WHERE NOT EXISTS subquery or use ON DUPLICATE KEY UPDATE with a conditional."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading the 1062 message',
+        blocks: [
+          `The message "Duplicate entry '1' for key 'PRIMARY'" names two things: the value that already exists (1) and the key it collided with (PRIMARY). The key name tells you which unique index to look at - PRIMARY means the primary key, email means the unique index on email, uq_user_email means a custom-named unique constraint.`,
+          `MySQL reports 1062 for ANY unique violation - primary key, unique index, or unique constraint. The key name in the message is your pinpoint.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: find the conflicting row',
+        blocks: [
+          `Once you know the key and value, find the existing row: \`SELECT * FROM users WHERE id = 1;\` (for PRIMARY) or \`SELECT * FROM users WHERE email = 'a@x.com';\` (for email index).`,
+          `To see all unique indexes on a table: \`SHOW CREATE TABLE users;\` - the UNIQUE KEY lines are the ones that can fire 1062.`
+        ]
+      },
+      {
+        heading: 'Auto-increment out of sync after restore',
+        blocks: [
+          `A classic gotcha: you restore a mysqldump with explicit ids (1-1000), then let AUTO_INCREMENT continue from where the original left off. If the dump does not include ALTER TABLE ... AUTO_INCREMENT = N;, the counter may start at 1 and immediately collide on the first new insert.`,
+          `Fix: after restore, run \`ALTER TABLE users AUTO_INCREMENT = (SELECT MAX(id) FROM users) + 1;\` for every table with AUTO_INCREMENT.`
+        ]
+      },
+      {
+        heading: 'Upsert patterns: INSERT IGNORE vs ON DUPLICATE KEY UPDATE',
+        blocks: [
+          `\`INSERT IGNORE\` suppresses 1062 silently - the row is skipped. Use it for idempotent seed scripts where you want to preserve existing data.`,
+          `\`ON DUPLICATE KEY UPDATE email = VALUES(email)\` updates the existing row. Use it when the new data should replace the old. \`REPLACE INTO\` deletes the existing row first, then inserts - dangerous with foreign keys (fires cascades) and drops columns you did not list.`
+        ]
+      }
     ],
     related: ['mysql-error-1452-foreign-key-constraint', 'postgresql-duplicate-key-unique-constraint'],
     searchKeywords: ["mysql error 1062", "duplicate entry for key primary", "mysql error 1062 fix", "on duplicate key update mysql", "insert ignore mysql"]
@@ -213,6 +304,36 @@ WHERE table_name = 'users';
       {q: "What does 'field list' mean in the error?", a: "It refers to the SELECT column list - the part between SELECT and FROM. If the error says 'field list', look at your SELECT columns first."},
       {q: "I ran a migration and the column exists but 1054 still fires. Why?", a: "Two possibilities: the migration ran on a different database/environment, or the query targets a different table (e.g. user vs users). Compare SHOW COLUMNS output in the affected database."}
     ],
+    deepDive: [
+      {
+        heading: 'Reading the 1054 message',
+        blocks: [
+          `The message names both the column and the clause: 'field list' means the SELECT list, 'where clause' means the WHERE clause. That tells you where to look first.`,
+          `If the clause says 'field list' but the column is only in WHERE, the error is misleading - check both. MySQL reports the first occurrence it hits while parsing.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: verify column names',
+        blocks: [
+          `Run \`SHOW COLUMNS FROM users;\` or \`SELECT column_name FROM information_schema.columns WHERE table_name = 'users';\`. Compare the exact case against your query - MySQL on Linux is case-sensitive for column names by default.`,
+          `If the column was added by a migration, verify the migration ran: the same SHOW COLUMNS output will show new columns immediately after migration.`
+        ]
+      },
+      {
+        heading: 'Alias visibility: SELECT aliases are not visible in WHERE',
+        blocks: [
+          `\`SELECT email AS e FROM users WHERE e = 'a@x.com'\` fails with 1054 because MySQL resolves WHERE before SELECT. The alias e does not exist yet when WHERE runs.`,
+          `Fix: repeat the expression in WHERE (\`WHERE email = 'a@x.com'\`) or use HAVING for aggregate aliases, or wrap in a subquery.`
+        ]
+      },
+      {
+        heading: 'Multi-table queries: qualify every column',
+        blocks: [
+          `When joining users and orders, \`SELECT id FROM users JOIN orders ON ...\` fails with 1054 if both tables have id - MySQL does not know which id you mean. Error: "Column 'id' in field list is ambiguous".`,
+          `Fix: always qualify with table name: \`SELECT users.id, orders.id FROM ...\`. This also makes the query self-documenting.`
+        ]
+      }
+    ],
     related: ['mysql-error-1146-table-doesnt-exist', 'postgresql-column-does-not-exist'],
     searchKeywords: ["mysql error 1054", "unknown column in field list", "mysql error 1054 42s22", "mysql unknown column fix", "mysql column does not exist"]
   },
@@ -221,51 +342,96 @@ WHERE table_name = 'users';
     title: "Fix MySQL ERROR 1452: Foreign Key Constraint Fails",
     exactMessage: "ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`shop`.`orders`, CONSTRAINT `fk_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`))",
     metaTitle: "Fix MySQL ERROR 1452: Foreign Key Constraint Fails",
-    metaDescription: "Fix MySQL ERROR 1452 'Cannot add or update a child row'. Find missing parent rows and fix insert order and data types with real queries.",
-    shortAnswer: "MySQL ERROR 1452 means you are trying to insert or update a row in a child table whose foreign key value does not exist in the parent table. Fix it by inserting the parent row first, using an existing parent id, or checking that the child and parent columns have matching data types and collations.",
-    cause: "A foreign key constraint requires that every value in the child column matches a row in the parent's referenced column. If you insert orders.user_id = 999 when users has no row with id 999, MySQL rejects the statement. Common causes: inserting child before parent, parent row was deleted, id type mismatch (INT vs BIGINT, unsigned vs signed), collation mismatch on CHAR/VARCHAR columns, or bulk load with out-of-order rows. The error message names the child table, constraint, and referenced parent table.",
-    badCode: `-- Wrong: inserting a child whose parent does not exist
+    metaDescription: "Fix MySQL ERROR 1452 'Cannot add or update a child row'. Find missing parent rows, uncommitted transactions and fix insert order with real queries.",
+    shortAnswer: "MySQL ERROR 1452 means you are trying to insert or update a row in a child table whose foreign key value does not exist in the parent table. Because the constraint already exists, types are guaranteed to match - the real causes are data-level: parent row was never inserted, was inserted in another uncommitted transaction, or you are on the wrong database. Fix by inserting the parent first, committing the parent transaction, or checking you are on the right DB.",
+    cause: "A foreign key constraint requires that every value in the child column matches a row in the parent's referenced column. When you insert orders.user_id = 999 and users has no row with id 999, MySQL rejects the statement. Note: because the constraint fk_user already exists (it was created when the table was created), the child and parent columns are guaranteed to have matching types and collations - a type mismatch would have failed at CREATE TABLE time with ERROR 1215. So for 1452 the causes are always data-level: missing parent row, uncommitted parent transaction, wrong database or environment, trailing space or case difference in VARCHAR keys, or bulk load where child rows arrived before parents.",
+    badCode: `-- Wrong 1: parent does not exist
 INSERT INTO orders (user_id, total) VALUES (999, 50.00);
 -- ERROR 1452 (23000): Cannot add or update a child row:
 --   a foreign key constraint fails (shop.orders,
 --   CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users (id))
 
--- Wrong: deleting parent with children (no ON DELETE CASCADE)
+-- Wrong 2: parent inserted in a different connection, not yet committed
+-- Connection A: BEGIN; INSERT INTO users (id) VALUES (999); (not committed)
+-- Connection B: INSERT INTO orders (user_id, total) VALUES (999, 50.00);
+-- ERROR 1452 - the parent row is invisible to Connection B
+
+-- Wrong 3: deleting a parent that has children - that is ERROR 1451
 DELETE FROM users WHERE id = 1;
--- ERROR 1451 if referenced, or the delete is blocked by constraint`,
-    goodCode: `-- Fix 1: insert the parent first
+-- ERROR 1451 (23000): Cannot delete or update a parent row:
+--   a foreign key constraint fails`,
+    goodCode: `-- Fix 1: insert the parent, commit, then the child
 INSERT INTO users (id, email) VALUES (999, 'new@x.com');
 INSERT INTO orders (user_id, total) VALUES (999, 50.00);
 
 -- Fix 2: pick an existing parent id
+SELECT id FROM users LIMIT 1;
 INSERT INTO orders (user_id, total) VALUES (1, 50.00);
 
--- Fix 3: verify parent exists before inserting
-INSERT INTO orders (user_id, total)
-SELECT 999, 50.00 FROM users WHERE id = 999;
+-- Fix 3: commit the parent transaction before inserting the child
+-- Connection A: BEGIN; INSERT INTO users (id) VALUES (999); COMMIT;
+-- Connection B: INSERT INTO orders (user_id, total) VALUES (999, 50.00);
 
--- Fix 4: check data types and collations match
-SHOW COLUMNS FROM orders LIKE 'user_id';
-SHOW COLUMNS FROM users LIKE 'id';
+-- Fix 4: diagnose with MySQL's own foreign key error log
+SHOW ENGINE INNODB STATUS;
+-- Look for the LATEST FOREIGN KEY ERROR section -
+-- MySQL prints the exact failed row and constraint
 
--- Fix 5: for deletes, use ON DELETE CASCADE
-ALTER TABLE orders
-  ADD CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users (id)
-  ON DELETE CASCADE;`,
+-- Fix 5: find orphan rows with LEFT JOIN (safer than NOT IN)
+SELECT o.* FROM orders o
+LEFT JOIN users u ON u.id = o.user_id
+WHERE u.id IS NULL;`,
     steps: [
-      "Read the error: it names the child table, constraint name, and parent table - verify those match your schema",
-      "Check if the parent value exists: SELECT * FROM users WHERE id = 999;",
-      "If the parent is missing, insert it first - or change the child to use an existing id",
-      "Compare column types: SHOW COLUMNS FROM orders LIKE 'user_id'; vs SHOW COLUMNS FROM users LIKE 'id'; - types (INT, BIGINT, UNSIGNED) and collations must match",
-      "If this is a bulk load, disable foreign_key_checks temporarily (not recommended for production) or sort the data parent-first",
-      "For deletes, consider ON DELETE CASCADE or delete children first"
+      "Read the error: it names the child table (shop.orders), constraint name (fk_user), and parent (users.id) - that pinpoints the exact row",
+      "Verify the parent exists: SELECT * FROM users WHERE id = 999; - if 0 rows, the parent is missing",
+      "If the parent exists, check it is committed - run the same SELECT from the connection that runs the child INSERT",
+      "Run SHOW ENGINE INNODB STATUS and read the LATEST FOREIGN KEY ERROR section - MySQL prints the exact failed row and constraint",
+      "For bulk import, use parent-first ordering; if you must disable checks, SET FOREIGN_KEY_CHECKS = 0 before the load and 1 after, then verify orphans with LEFT JOIN",
+      "If it is the reverse case (delete blocked), that is ERROR 1451 not 1452 - use DROP FOREIGN KEY + ADD CONSTRAINT with ON DELETE CASCADE if cascade is intended"
     ],
     faqs: [
-      {q: "Can I disable foreign key checks temporarily?", a: "Yes: SET FOREIGN_KEY_CHECKS = 0; before bulk insert, then 1 after. But never leave it off - it allows orphan rows and breaks referential integrity. Use only for controlled imports."},
-      {q: "Why does the error fire even though the parent exists?", a: "Type mismatch: if users.id is INT UNSIGNED but orders.user_id is INT, MySQL refuses the foreign key. Or collation mismatch on VARCHAR. Compare SHOW COLUMNS output for both columns."},
-      {q: "How do I fix orphan rows that are already in the table?", a: "Find them with SELECT * FROM orders WHERE user_id NOT IN (SELECT id FROM users); then delete or re-parent them. Then add the constraint."},
-      {q: "What is the difference between ERROR 1451 and 1452?", a: "1452 is cannot add or update a child row (insert/update failure). 1451 is cannot delete or update a parent row (delete failure because children exist). Both are foreign key violations."},
-      {q: "Should I use ON DELETE CASCADE?", a: "Cascade is convenient for dependent children (orders.user_id to users.id), dangerous when you want to preserve history. Consider ON DELETE SET NULL or soft-delete instead for audit trails."}
+      {q: "Why does 1452 fire even though the parent row is there?", a: "The parent row exists in a different database, in a different connection that has not committed yet, or has a trailing space or case difference in a VARCHAR key. Compare SELECT HEX(id) FROM users WHERE id = 999 with the child value."},
+      {q: "Is 1452 ever a type mismatch?", a: "No. If the child and parent column types mismatched, the constraint would have failed at CREATE TABLE time with ERROR 1215 (Cannot add foreign key constraint). Once the constraint exists, types are guaranteed to match. 1452 is always a data-level problem."},
+      {q: "Can I disable foreign key checks temporarily?", a: "Yes: SET FOREIGN_KEY_CHECKS = 0 before bulk insert, then 1 after. Never leave it off in production - it allows orphan rows. Verify orphans after with a LEFT JOIN query."},
+      {q: "What is the difference between ERROR 1451 and 1452?", a: "1452 is cannot add or update a child row - an insert or update failed because the referenced parent is missing. 1451 is cannot delete or update a parent row - a delete failed because child rows still point to it. Both are foreign key violations but opposite directions."},
+      {q: "How do I fix this for an ORM like Django, Prisma, or Laravel?", a: "In Django use Model.objects.create() in the right order (parent first). In Prisma use nested writes (user.create with orders inside). In Laravel save the parent before attaching children. The ORM cannot reorder writes for you; the fix is always to insert parents before children."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading this exact error message',
+        blocks: [
+          `The message has three parts: shop.orders is the child table, fk_user is the constraint name, and users (id) is the parent. That tells you exactly which row failed and which parent to check.`,
+          `Read the constraint name (fk_user here) - it tells you the FK was created with that exact name, so \`ALTER TABLE ... ADD CONSTRAINT fk_user\` will fail with a duplicate-name error. Use \`DROP FOREIGN KEY fk_user\` first, or pick a different name.`
+        ]
+      },
+      {
+        heading: 'MySQL: use SHOW ENGINE INNODB STATUS',
+        blocks: [
+          `MySQL keeps a diagnostic log of recent foreign key failures. Run \`SHOW ENGINE INNODB STATUS\\G\` and read the section LATEST FOREIGN KEY ERROR. It prints the exact failed row, the constraint, and the parent it could not find.`,
+          `Sample output: "LATEST FOREIGN KEY ERROR: Cannot add or update a child row: a foreign key constraint fails ...". This is often faster than reading the whole INSERT statement - it tells you the exact id that failed.`
+        ]
+      },
+      {
+        heading: 'PostgreSQL: the DETAIL line',
+        blocks: [
+          `PostgreSQL puts the specific conflict in a DETAIL line right after the main error. Example: ERROR: insert or update on table "orders" violates foreign key constraint "fk_user" / DETAIL: Key (user_id)=(999) is not present in table "users".`,
+          `The DETAIL line is the answer - it names the exact parent value that is missing. No separate diagnostic command is needed.`
+        ]
+      },
+      {
+        heading: 'The transaction gotcha',
+        blocks: [
+          `A common cause: your app inserts the parent row and the child row in two separate connections or two separate transactions. If the parent transaction has not committed yet, the child cannot see it - the FK check fails even though the parent insert "succeeded" in your log.`,
+          `Fix: commit the parent transaction before starting the child insert. Or wrap both in a single transaction (same connection) so the parent is visible to the child check.`
+        ]
+      },
+      {
+        heading: 'ORM gotcha: Django, Prisma, Laravel',
+        blocks: [
+          `Django: \`Order.objects.create(user_id=999)\` runs an INSERT without checking whether the parent user exists. If user 999 is not in the DB, you get 1452. Save the User first or use \`User.objects.get(pk=999)\` to verify.`,
+          `Prisma: prefer nested writes - \`prisma.user.create({ data: { ..., orders: { create: [...] } } })\` - which creates parent and children in the correct order inside one transaction. Laravel: \`$user->orders()->create([...])\` sets user_id from the model and saves the child after.`
+        ]
+      }
     ],
     related: ['mysql-error-1062-duplicate-entry', 'mysql-error-1045-access-denied'],
     searchKeywords: ["mysql error 1452", "foreign key constraint fails", "cannot add or update a child row", "mysql foreign key error", "mysql error 1452 fix"]
@@ -321,6 +487,36 @@ SELECT nextval('users_id_seq');`,
       {q: "Can ON CONFLICT target a specific column?", a: "Yes: ON CONFLICT (email) DO NOTHING or ON CONFLICT (email) DO UPDATE SET ... - the column must have a UNIQUE or PRIMARY KEY index on it."},
       {q: "Why does pg_dump restore fail with 23505?", a: "pg_dump does not reset sequences to match the data. After restore, the sequence starts at 1, and the first INSERT collides. Fix all sequences at once: for every sequence SELECT setval(s, (SELECT MAX(id) FROM its_table));"}
     ],
+    deepDive: [
+      {
+        heading: 'Reading the 23505 message',
+        blocks: [
+          `The DETAIL line names the exact conflicting key and value: "Key (email)=(a@x.com) already exists." That is your pinpoint - email is the unique column, a@x.com is the existing value.`,
+          `The constraint name (e.g. users_email_key) tells you which unique index to look at. PostgreSQL auto-names the constraint after the column: <table>_<column>_key.`
+        ]
+      },
+      {
+        heading: 'The #1 cause: sequence out of sync after restore',
+        blocks: [
+          `Run \`SELECT pg_get_serial_sequence('users', 'id');\` to find the sequence name. Then \`SELECT last_value FROM users_id_seq;\` and compare with \`SELECT MAX(id) FROM users;\`. If the sequence is behind MAX, the next INSERT will collide.`,
+          `Fix: \`SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));\`. Do this for every table after a pg_dump restore - it is the single most common cause of 23505 in production.`
+        ]
+      },
+      {
+        heading: 'ON CONFLICT patterns',
+        blocks: [
+          `\`ON CONFLICT (email) DO NOTHING\` skips the row silently. \`ON CONFLICT (email) DO UPDATE SET ...\` upserts - EXCLUDED refers to the row that would have been inserted.`,
+          `If you omit the target column (\`ON CONFLICT DO NOTHING\`), PostgreSQL matches any unique constraint. Useful for bulk inserts where you do not know which column will conflict.`
+        ]
+      },
+      {
+        heading: 'Bulk restore after pg_dump: find all out-of-sync sequences',
+        blocks: [
+          `Run this script after every restore: \`SELECT setval(seq, (SELECT MAX(id) FROM tbl)) FROM (SELECT 'users' AS tbl, 'users_id_seq' AS seq UNION ALL SELECT 'orders', 'orders_id_seq') t;\`.`,
+          `Better: \`pg_dump\` does not reset sequences to match data by default. Always run a sequence-reset step at the end of your restore script.`
+        ]
+      }
+    ],
     related: ['mysql-error-1062-duplicate-entry', 'postgresql-column-does-not-exist'],
     searchKeywords: ["postgresql duplicate key", "unique constraint violation postgres", "postgres error 23505", "on conflict do nothing postgres", "postgres sequence out of sync"]
   },
@@ -369,6 +565,36 @@ SET SESSION sql_mode = REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY', '');`,
       {q: "What is ANY_VALUE()?", a: "A MySQL 5.7+ aggregate that tells the optimizer 'I know this column is not grouped, give me any value'. It is a no-op at runtime and silences ONLY_FULL_GROUP_BY for that column."},
       {q: "Can I use functional dependency to avoid adding to GROUP BY?", a: "Yes - if the non-grouped column is functionally dependent on a grouped PRIMARY KEY (e.g. SELECT id, name GROUP BY id when id is the primary key of users), ONLY_FULL_GROUP_BY allows it. MySQL detects this automatically."},
       {q: "How do I find which SQL mode is currently set?", a: "Run SELECT @@sql_mode; - the output is a comma-separated list. Look for ONLY_FULL_GROUP_BY. To change: SET SESSION sql_mode = '...'; for the session, or SET GLOBAL sql_mode = '...'; for the whole server."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading the 1055 message',
+        blocks: [
+          `The message names the offending column and its position in the SELECT list: "Expression #2 of SELECT list is not in GROUP BY clause and contains nonaggregated column 'shop.users.name'". That is your pinpoint - the column name and the expression number.`,
+          `MySQL 5.7+ enables ONLY_FULL_GROUP_BY by default. It requires every non-aggregated column in SELECT to appear in GROUP BY, or to be functionally dependent on a grouped column (e.g. a primary key).`
+        ]
+      },
+      {
+        heading: 'Diagnostic: confirm SQL mode and functional dependency',
+        blocks: [
+          `Run \`SELECT @@sql_mode;\` - look for ONLY_FULL_GROUP_BY. If it is set, that is your cause.`,
+          `If your query has \`SELECT id, name, COUNT(*) GROUP BY id\` and id is the PRIMARY KEY of users, PostgreSQL and MySQL 5.7+ allow this (functional dependency). If name is not functionally dependent on id, the query fails.`
+        ]
+      },
+      {
+        heading: 'Fix properly: GROUP BY or aggregate',
+        blocks: [
+          `Add the column: \`GROUP BY id, name\` (one-line fix, explicit). Or wrap in an aggregate: \`MAX(name)\`, \`MIN(name)\`, or \`ANY_VALUE(name)\` for a representative value.`,
+          `If ORDER BY references a non-grouped column, wrap it too: \`ORDER BY MAX(name)\`. Do not disable ONLY_FULL_GROUP_BY globally - it hides real bugs.`
+        ]
+      },
+      {
+        heading: 'Legacy app migration: 5.6 to 5.7+',
+        blocks: [
+          `Apps written for MySQL 5.6 often rely on arbitrary row selection. If you cannot fix 200 queries overnight, run \`SET SESSION sql_mode = REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY', '')\` for the migration window - then fix queries one by one.`,
+          `Best practice: keep ONLY_FULL_GROUP_BY enabled and fix queries. Disabling it means a SELECT can return arbitrary values from non-grouped columns - a silent bug that varies between MySQL versions.`
+        ]
+      }
     ],
     related: ['mysql-error-1054-unknown-column', 'mysql-error-1062-duplicate-entry'],
     searchKeywords: ["mysql error 1055", "only_full_group_by", "mysql group by error", "mysql 1055 fix", "any_value mysql"]
@@ -425,6 +651,36 @@ SELECT @@hostname, @@port;
       {q: "Does CREATE DATABASE IF NOT EXISTS help?", a: "It prevents the database already exists error, not 1049. To fix 1049, the database must exist when USE runs - so create it first in your init script."},
       {q: "How do I check which databases a user can access?", a: "Run SHOW GRANTS FOR 'user'@'host'; - the output lists the databases and privileges. A user may see a database exists but not have access."}
     ],
+    deepDive: [
+      {
+        heading: 'Reading the 1049 message',
+        blocks: [
+          `The message names the exact database it tried to use: "Unknown database 'mydb'". That is your clue - the name passed on the command line, in USE, or in the connection string does not exist.`,
+          `Common causes: typo, database never created, database dropped, wrong server/port, case-sensitivity (Linux is case-sensitive for DB names by default), or an unset env var that left the name empty.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: list all databases and check where you are',
+        blocks: [
+          `Run \`SHOW DATABASES;\` - this lists every schema on this server. Also check \`SELECT @@hostname, @@port;\` - if you have multiple MySQL instances (Docker vs host), the database may exist on one and not the other.`,
+          `Check case sensitivity: \`SHOW VARIABLES LIKE 'lower_case_table_names';\` - 0 means case-sensitive (Linux default), 1 means folded to lowercase (Windows).`
+        ]
+      },
+      {
+        heading: 'Docker trap: MYSQL_DATABASE env var',
+        blocks: [
+          `The MYSQL_DATABASE env var in docker-compose only takes effect on first container creation (when the volume is empty). If you change it later, the old database remains and the new name does not exist.`,
+          `Fix: create it explicitly in an init.sql script mounted at /docker-entrypoint-initdb.d/, or run \`CREATE DATABASE IF NOT EXISTS name;\` in your app startup.`
+        ]
+      },
+      {
+        heading: 'Recovery: dropped the database by accident',
+        blocks: [
+          `There is no UNDO for DROP DATABASE. Restore from your most recent mysqldump: \`mysql -u root -p < backup.sql\`. The CREATE DATABASE is in the dump file; the USE statement is not - add \`CREATE DATABASE mydb; USE mydb;\` at the top of the restore.`,
+          `If the dump does not include CREATE DATABASE (mysqldump --no-create-db), run it manually before restoring.`
+        ]
+      }
+    ],
     related: ['mysql-error-1146-table-doesnt-exist', 'mysql-error-1045-access-denied'],
     searchKeywords: ["mysql error 1049", "unknown database mysql", "mysql error 1049 fix", "mysql create database", "mysql unknown database 42000"]
   },
@@ -480,6 +736,36 @@ WHERE table_name = 'users';
       {q: "What is the difference between 42P01 and 42703?", a: "42P01 is undefined_table (relation does not exist). 42703 is undefined_column (column does not exist). Both are syntax-class errors but different objects."},
       {q: "I see the table in pgAdmin but my query fails. Why?", a: "pgAdmin and your connection may use different search_paths. Check SHOW search_path; in your psql session. Try qualifying: public.users or your_schema.users."},
       {q: "How do I fix this in Supabase?", a: "Supabase puts user tables in the public schema, but RLS and search_path settings can differ for API roles. Explicitly SET search_path = public; or qualify: public.users."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading the 42P01 message',
+        blocks: [
+          `PostgreSQL uses "relation" for tables, views, sequences, and foreign tables. So \`relation "users" does not exist\` can mean any of these objects is missing in the current search_path.`,
+          `The name's case matters: unquoted users folds to lowercase, quoted "Users" looks for exact case. If CREATE TABLE used "Users", you must query "Users" - not users.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: search_path and where the table lives',
+        blocks: [
+          `Run \`SHOW search_path;\` - default is "$user", public. If your table is in a schema like app.users and app is not in search_path, unqualified SELECT * FROM users fails.`,
+          `Find where the table actually is: \`SELECT table_schema, table_name FROM information_schema.tables WHERE table_name = 'users';\`. This lists every schema containing that table name.`
+        ]
+      },
+      {
+        heading: 'pgAdmin vs psql: different search_path',
+        blocks: [
+          `pgAdmin and psql can have different search_paths, especially after reconnecting. A query that works in pgAdmin may fail in psql - and vice versa.`,
+          `Fix: always qualify table names with schema: \`SELECT * FROM app.users\`. Or set search_path explicitly: \`SET search_path TO app, public;\` at the start of your session or in the connection string.`
+        ]
+      },
+      {
+        heading: 'Supabase and RLS gotcha',
+        blocks: [
+          `Supabase puts user tables in public, but API roles (anon, authenticated) may have a different search_path or RLS policies. A relation exists in public but is not visible to the role.`,
+          `Fix: explicitly set search_path in your Supabase client, or qualify: \`SELECT * FROM public.users\`. Check RLS policies - a policy might exclude the rows, but that raises no error (empty result), not 42P01.`
+        ]
+      }
     ],
     related: ['postgresql-column-does-not-exist', 'mysql-error-1146-table-doesnt-exist'],
     searchKeywords: ["postgresql relation does not exist", "postgres error 42p01", "postgresql table does not exist", "postgres search_path", "postgresql relation error"]
@@ -541,6 +827,36 @@ WHERE table_schema = 'mydb' AND table_name = 'users';
       {q: "What is the difference between ERROR 1146 and 1049?", a: "1146 = table does not exist (42S02). 1049 = database does not exist (42000). Check the object named in the error: Table vs database."},
       {q: "How do I find where a table lives?", a: "Run SELECT table_schema FROM information_schema.tables WHERE table_name = 'users'; - this lists every schema containing that table name."},
       {q: "Does ERROR 1146 happen in Docker?", a: "Yes - a common cause is connecting to the container's DB before the init script creates the table. Check docker logs for errors in init.sql; the API may need to wait or retry."}
+    ],
+    deepDive: [
+      {
+        heading: 'Reading the 1146 message',
+        blocks: [
+          `The message names both the database and the table: "Table 'mydb.users' doesn't exist". That tells you which database MySQL was using and which table it could not find.`,
+          `If the database name is unexpected, that is your cause - you are on the wrong database. If the table name looks right but the case is different (Users vs users), that is the Linux case-sensitivity issue.`
+        ]
+      },
+      {
+        heading: 'Diagnostic: which tables exist and where',
+        blocks: [
+          `Run \`SHOW TABLES;\` in the current database - this lists all tables. Or \`SELECT table_schema, table_name FROM information_schema.tables WHERE table_name = 'users';\` to find the table across all schemas.`,
+          `Check which database you are on: \`SELECT DATABASE();\` - if it is not what you expect, USE the correct one or qualify: \`SELECT * FROM correct_db.users;\`.`
+        ]
+      },
+      {
+        heading: 'Docker and init scripts',
+        blocks: [
+          `A very common pattern: docker-compose starts MySQL, your API connects before the init.sql has finished creating tables, and the first query fires 1146. The container is up but the schema is not.`,
+          `Fix: add a healthcheck (mysqladmin ping) and retry logic in your app, or wait for the init.sql to finish before exposing the app. Also verify the init.sql ran: docker logs <container> | grep -i "init".`
+        ]
+      },
+      {
+        heading: 'Case sensitivity on Linux',
+        blocks: [
+          `MySQL on Linux is case-sensitive for table names by default (lower_case_table_names=0). On Windows, it folds to lowercase (1). On macOS, it is case-insensitive but preserved (2).`,
+          `If your app was developed on macOS or Windows, a query SELECT * FROM Users might work locally but fail on Linux. Use lowercase everywhere: SELECT * FROM users.`
+        ]
+      }
     ],
     related: ['mysql-error-1049-unknown-database', 'mysql-error-1054-unknown-column'],
     searchKeywords: ["mysql error 1146", "table doesn't exist mysql", "mysql error 1146 42s02", "mysql table not found", "mysql table does not exist fix"]
