@@ -25,6 +25,8 @@ const ToolRegexGenerator = lazy(() => import('./pages/ToolRegexGenerator'));
 const ToolCodeExplainer = lazy(() => import('./pages/ToolCodeExplainer'));
 const PythonErrorPage = lazy(() => import('./pages/PythonErrorPage'));
 const PythonErrorsHub = lazy(() => import('./pages/PythonErrorsHub'));
+const SqlErrorsHub = lazy(() => import('./pages/SqlErrorsHub'));
+const SqlErrorPage = lazy(() => import('./pages/SqlErrorPage'));
 const JsErrorPage = lazy(() => import('./pages/JsErrorPage'));
 const RegexExamplePage = lazy(() => import('./pages/RegexExamplePage'));
 const RegexExamplesHub = lazy(() => import('./pages/RegexExamplesHub'));
@@ -76,6 +78,8 @@ function App() {
           <Route path="/tools/code-explainer" element={<ToolCodeExplainer />} />
           <Route path="/python-errors" element={<PythonErrorsHub />} />
           <Route path="/python-errors/:slug" element={<PythonErrorPage />} />
+          <Route path="/sql-errors" element={<SqlErrorsHub />} />
+          <Route path="/sql-errors/:slug" element={<SqlErrorPage />} />
           <Route path="/js-errors/:slug" element={<JsErrorPage />} />
           <Route path="/regex-examples" element={<RegexExamplesHub />} />
           <Route path="/regex-examples/:slug" element={<RegexExamplePage />} />
