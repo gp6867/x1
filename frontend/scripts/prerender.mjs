@@ -152,6 +152,12 @@ const ROUTE_MAP = {
   '/sql-errors/mysql-error-2006-server-has-gone-away': '/sql-errors/mysql-error-2006-server-has-gone-away',
   '/sql-errors/mysql-error-1406-data-too-long': '/sql-errors/mysql-error-1406-data-too-long',
   '/sql-errors/postgresql-error-23503-foreign-key-violation': '/sql-errors/postgresql-error-23503-foreign-key-violation',
+  '/react-errors': '/react-errors',
+  '/react-errors/maximum-update-depth-exceeded': '/react-errors/maximum-update-depth-exceeded',
+  '/react-errors/cannot-read-properties-of-undefined-reading-map': '/react-errors/cannot-read-properties-of-undefined-reading-map',
+  '/react-errors/hydration-failed-initial-ui-does-not-match': '/react-errors/hydration-failed-initial-ui-does-not-match',
+  '/react-errors/invalid-hook-call': '/react-errors/invalid-hook-call',
+  '/react-errors/each-child-in-list-unique-key-prop': '/react-errors/each-child-in-list-unique-key-prop',
 };
 
 const PORT = 4173;

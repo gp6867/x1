@@ -852,4 +852,40 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>weekly</changefreq>
+      <priority>0.8</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/maximum-update-depth-exceeded</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/cannot-read-properties-of-undefined-reading-map</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/hydration-failed-initial-ui-does-not-match</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/invalid-hook-call</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/each-child-in-list-unique-key-prop</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>
