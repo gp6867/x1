@@ -902,13 +902,13 @@ SELECT * FROM \`users\` WHERE id = '1';`,
       "Read the 'near X at line N' part - X is the token where the parser stopped",
       "Look at the token BEFORE X - a missing comma, unclosed paren, or unclosed quote is usually the real fix",
       "Check for typos in SQL keywords (FORM, SELET, WHER, GRUOP, ORDER BY misspelled)",
-      "If the identifier is a reserved word (order, group, table, user, key, range), wrap it in backticks: \\`order\\`",
+      "If the identifier is a reserved word (order, group, table, user, key, range), wrap it in backticks: \`order\`",
       "Verify string quotes are balanced - a missing ' turns the rest of the query into one string",
       "Use prepared statements for user-supplied values to avoid quote issues entirely"
     ],
     faqs: [
       {q: "What does 'near X' mean in ERROR 1064?", a: "X is the token where the parser got confused. The actual mistake is often the token just before X - a missing comma, unclosed paren, or unclosed quote."},
-      {q: "How do I fix a reserved word used as a table or column name?", a: "Wrap it in backticks: SELECT * FROM \\`order\\`; or rename it (orders, order_items). MySQL reserves ORDER, GROUP, TABLE, USER, KEY, INDEX, RANGE, and about 200 more."},
+      {q: "How do I fix a reserved word used as a table or column name?", a: "Wrap it in backticks: SELECT * FROM \`order\`; or rename it (orders, order_items). MySQL reserves ORDER, GROUP, TABLE, USER, KEY, INDEX, RANGE, and about 200 more."},
       {q: "Why does the error point to a token that looks fine?", a: "ERROR 1064 points to the position where the grammar broke, not necessarily the wrong token. If you see 'near FROM' and the FROM looks right, check the SELECT list before FROM - a missing comma causes it."},
       {q: "Does ERROR 1064 have different codes for different syntax problems?", a: "No - 1064 is a catch-all for any parse error. The 'near X' pointer is your only clue. Some specific issues get their own codes (1054 unknown column, 1146 table not exist)."},
       {q: "I get 1064 only in production, not locally. Why?", a: "Different MySQL versions or sql_mode settings. A query that parses on MySQL 5.7 may fail on 8.0 if it uses a newly reserved word. Run SELECT @@version; SELECT @@sql_mode; on both and compare."}
@@ -926,13 +926,13 @@ SELECT * FROM \`users\` WHERE id = '1';`,
         heading: 'Reserved words that cause 1064 most often',
         blocks: [
           `ORDER, GROUP, TABLE, USER, KEY, INDEX, RANGE, ROWS, LEAD, LAG, CUME_DIST, PERCENT_RANK are reserved in MySQL 8.0 and 5.7. Using them as column or table names without backticks triggers 1064 immediately.`,
-          `The full list is ~250 words - check with \`SELECT word FROM information_schema.keywords WHERE reserved = 1;\` or the MySQL manual. Wrap any of them in backticks: \\`order\\`, \\`group\\`.`
+          `The full list is ~250 words - check with \`SELECT word FROM information_schema.keywords WHERE reserved = 1;\` or the MySQL manual. Wrap any of them in backticks: \`order\`, \`group\`.`
         ]
       },
       {
         heading: 'Quote handling: single, double, backtick',
         blocks: [
-          `Single quotes (') - string literals: WHERE name = 'samrat'. Double quotes (") - identifier quoting in ANSI mode, but MySQL default treats them as strings; use backticks for identifiers instead. Backticks (\\`) - identifiers: SELECT * FROM \\`order\\`.`,
+          `Single quotes (') - string literals: WHERE name = 'samrat'. Double quotes (") - identifier quoting in ANSI mode, but MySQL default treats them as strings; use backticks for identifiers instead. Backticks (\`) - identifiers: SELECT * FROM \`order\`.`,
           `If you set ANSI_QUOTES in sql_mode, double quotes become identifier quoting - a query like WHERE name = "samrat" then fails because "samrat" is treated as a column name. Check your sql_mode.`
         ]
       },
@@ -1082,7 +1082,7 @@ SHOW CREATE TABLE users;`,
     faqs: [
       {q: "What is the difference between NOT NULL and DEFAULT?", a: "NOT NULL forbids NULL values. DEFAULT supplies a value when the column is omitted. Together they mean: you must provide a value OR the default is used. Without a default, NOT NULL forces you to always pass a value."},
       {q: "Why does it work in dev but fail in prod?", a: "Dev may run non-strict mode (or SQLite) where NULL is inserted as empty string silently. Prod runs MySQL 5.7+ in strict mode where 1048 fires. Check SELECT @@sql_mode; on both environments."},
-      {q: "How do I fix 1048 in Django, Prisma, or Laravel?", a: "Django: add default='' to the model field or pass email='' when creating. Prisma: @default(\\"\\") in schema. Laravel: ->default('') in migration. All three: prefer setting a sensible default over disabling NOT NULL."},
+      {q: "How do I fix 1048 in Django, Prisma, or Laravel?", a: "Django: add default='' to the model field or pass email='' when creating. Prisma: @default('') in schema. Laravel: ->default('') in migration. All three: prefer setting a sensible default over disabling NOT NULL."},
       {q: "Should I remove the NOT NULL constraint to fix this?", a: "No - NOT NULL protects data integrity. Removing it means future bugs silently insert nulls into columns that should never be null. Add a DEFAULT instead, or fix the code to always supply a value."},
       {q: "What is MySQL strict mode?", a: "Strict mode turns implicit data conversions (NULL to empty string, string to 0) into errors. It is on by default in MySQL 5.7+ (STRICT_TRANS_TABLES). Keep it on - disabling it hides real bugs."}
     ],
@@ -1105,7 +1105,7 @@ SHOW CREATE TABLE users;`,
       {
         heading: 'ORM behavior: Django, Prisma, Laravel',
         blocks: [
-          `Django: \`User.objects.create(name='samrat')\` inserts NULL for email if email has no default. Fix: add \`default=''\` to the model field or always pass email. Prisma: required fields at the schema level must be provided - use \`@default(\\"\\")\` if optional.`,
+          `Django: \`User.objects.create(name='samrat')\` inserts NULL for email if email has no default. Fix: add \`default=''\` to the model field or always pass email. Prisma: required fields at the schema level must be provided - use \`@default('')\` if optional.`,
           `Laravel: \`User::create(['name' => 'samrat'])\` inserts NULL for email if the migration has \`->nullable(false)\` and no default. Fix: add \`->default('')\` to the migration. All three ORMs let NULL through if the DB allows it - the fix is at the model/schema level.`
         ]
       },
