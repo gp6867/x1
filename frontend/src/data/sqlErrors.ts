@@ -1314,6 +1314,468 @@ SHOW COLUMNS FROM orders LIKE 'user_id';`,
       }
     ],
     searchKeywords: ["mysql error 1215", "cannot add foreign key constraint", "mysql foreign key 1215", "mysql 1215 hy000", "mysql add foreign key error"]
+  },
+  {
+    slug: 'mysql-error-1366-incorrect-integer-value',
+    title: "Fix MySQL ERROR 1366: Incorrect Integer Value",
+    exactMessage: "ERROR 1366 (HY000): Incorrect integer value: '' for column 'age' at row 1",
+    metaTitle: "Fix MySQL ERROR 1366: Incorrect Integer Value (HY000)",
+    metaDescription: "Fix MySQL ERROR 1366 'Incorrect integer value'. Find the empty string, quoted number or out-of-range value and convert it properly with real SQL fixes.",
+    shortAnswer: "MySQL ERROR 1366 means you are sending a value that cannot be converted to an integer column - most often an empty string '' or a quoted number like '6029'. With strict mode on (the default), MySQL refuses the implicit conversion. Fix it by sending NULL instead of '', stripping quotes from numeric CSV fields, or converting the value in your INSERT.",
+    cause: "In strict mode (STRICT_TRANS_TABLES), MySQL rejects any value that cannot be implicitly converted to the column's integer type. An empty string '' for an INT column is the top cause - many apps, CSV importers and form handlers send '' for 'no value' when they should send NULL. Other causes: a CSV field wrapped in double quotes (\"6029\" becomes a string with literal quotes), a value outside the column range (999 into TINYINT which maxes at 127 signed), or a non-numeric string in a numeric column. In non-strict mode MySQL silently converts '' to 0 - which hides the bug and corrupts data.",
+    badCode: `-- Wrong 1: empty string for an INT column
+INSERT INTO users (name, age) VALUES ('samrat', '');
+-- ERROR 1366 (HY000): Incorrect integer value: '' for column 'age' at row 1
+
+-- Wrong 2: quoted number from a CSV field
+INSERT INTO products (name, price_cents) VALUES ('shirt', '"6029"');
+-- ERROR 1366: Incorrect integer value: '"6029"' for column 'price_cents'
+
+-- Wrong 3: value outside TINYINT range
+-- column is TINYINT (max 127 signed)
+INSERT INTO flags (level) VALUES (999);
+-- ERROR 1366: Out of range value for column 'level'
+
+-- Wrong 4: non-numeric text
+INSERT INTO users (age) VALUES ('twenty');`,
+    goodCode: `-- Fix 1: send NULL instead of empty string
+INSERT INTO users (name, age) VALUES ('samrat', NULL);
+-- (age column must be nullable)
+
+-- Fix 2: convert '' to NULL in SQL
+INSERT INTO users (name, age)
+VALUES ('samrat', NULLIF('', ''));
+
+-- Fix 3: strip the literal quotes in CSV import
+LOAD DATA INFILE 'data.csv' INTO TABLE products
+FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'
+LINES TERMINATED BY '\\n'
+(name, @price)
+SET price_cents = CAST(@price AS SIGNED);
+
+-- Fix 4: widen the column for large values
+ALTER TABLE flags MODIFY level SMALLINT;
+
+-- Fix 5: validate in the app before insert
+-- Python: int(value) if value else None
+-- JS: value === '' ? null : Number(value)`,
+    steps: [
+      "Read the error - it names the exact column and the offending value ('' or '6029')",
+      "Check the column type: SHOW COLUMNS FROM users LIKE 'age'; - confirm INT, TINYINT, etc.",
+      "If the value is an empty string, send NULL instead (or use NULLIF('', '') in SQL)",
+      "If the value has literal quotes from CSV, fix the LOAD DATA FIELDS ENCLOSED BY clause or strip quotes",
+      "If the value is out of range, widen the column: ALTER TABLE t MODIFY col SMALLINT/BIGINT",
+      "Never disable strict mode to hide 1366 - it will silently store 0 for empty strings"
+    ],
+    faqs: [
+      {q: "Why does an empty string '' fail for an INT column?", a: "MySQL strict mode does not implicitly convert '' to 0. An empty string is a valid value for a VARCHAR column but not for INT - send NULL instead, or use NULLIF('', '') in the query."},
+      {q: "What is the difference between 1366 and 1264?", a: "1366 is 'incorrect value' - a non-numeric string or empty string that cannot be parsed as an integer. 1264 is 'out of range' - a number that parsed fine but exceeds the column's max (e.g. 999 into TINYINT)."},
+      {q: "Does MariaDB behave the same way?", a: "MariaDB 10.4+ logs WARNING 1366 in strict mode instead of failing the insert - it coerces to 0 and continues. Check your MariaDB version and sql_mode; do not rely on this behavior."},
+      {q: "How do I fix 1366 during CSV import?", a: "Use OPTIONALLY ENCLOSED BY '\"' in LOAD DATA so MySQL strips the quotes. For empty numeric fields, use a session variable and NULLIF: SET price = NULLIF(@price, '')."},
+      {q: "Should I disable strict mode to fix 1366?", a: "No. Non-strict mode silently converts '' to 0, which corrupts numeric data. Fix the input instead - send NULL for missing values, validate in the app layer."}
+    ],
+    related: ['mysql-error-1048-column-cannot-be-null', 'mysql-error-1292-incorrect-datetime-value'],
+    deepDive: [
+      {
+        heading: 'Empty string vs NULL: the real cause',
+        blocks: [
+          `Most 1366 errors come from one pattern: a form or CSV has an empty field, the code sends '' to an INT column, and strict mode rejects it. The fix is not to convert '' to 0 - it is to send NULL, because "no value" and "zero" are different things.`,
+          `In SQL: INSERT INTO users (name, age) VALUES ('samrat', NULLIF('', '')). In Python: int(value) if value else None. In JS: value === '' ? null : Number(value). All three send NULL for an empty field - no 1366.`
+        ]
+      },
+      {
+        heading: 'CSV import: the quoted number trap',
+        blocks: [
+          `When a CSV field is wrapped in double quotes like \"6029\", LOAD DATA reads it as a string that includes the quote characters. CAST('\"6029\"' AS SIGNED) fails with 1366. The fix is in the LOAD DATA clause: FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"' - MySQL strips the quotes before conversion.`,
+          `Verify your CSV first: \`head -3 data.csv\` shows whether fields are quoted. Then run LOAD DATA with ENCLOSED BY. For mixed files, use a session variable and SET col = CAST(NULLIF(@col, '') AS SIGNED).`
+        ]
+      },
+      {
+        heading: 'Out of range: 1366 vs 1264',
+        blocks: [
+          `Both are integer problems but different: 1366 means the value cannot be parsed as an integer at all ('' or 'abc'). 1264 means it parsed but exceeds the column range - 999 into TINYINT (max 127 signed, 255 unsigned), or 50000 into SMALLINT (max 32767).`,
+          `Check the column: \`SHOW COLUMNS FROM flags LIKE 'level';\` shows the type. Widen it: \`ALTER TABLE flags MODIFY level SMALLINT;\` or use INT. If you need arbitrary size, use BIGINT.`
+        ]
+      },
+      {
+        heading: 'ORM and driver behavior',
+        blocks: [
+          `Django sends '' for an unfilled IntegerField if the form is bound with an empty value - model validation catches it before SQL, but \`Model.objects.create(age='')\` skips validation and hits 1366. Prisma requires Int at the type level, so it usually catches this. Laravel's Eloquent casts '' to 0 silently in some versions.`,
+          `Always validate at the boundary: Django forms with \`clean_age\`, Pydantic models with Optional[int], Laravel FormRequest rules 'nullable|integer'. Send NULL, not ''.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1366", "incorrect integer value mysql", "mysql error 1366 hy000", "mysql empty string integer", "mysql 1366 fix"]
+  },
+  {
+    slug: 'mysql-error-1292-incorrect-datetime-value',
+    title: "Fix MySQL ERROR 1292: Incorrect Datetime Value",
+    exactMessage: "ERROR 1292 (22007): Incorrect datetime value: '2025-07-20 20:40:61' for column 'created_at' at row 1",
+    metaTitle: "Fix MySQL ERROR 1292: Incorrect Datetime Value (22007)",
+    metaDescription: "Fix MySQL ERROR 1292 'Incorrect datetime value'. Catch invalid seconds (61), wrong formats and empty dates with real SQL fixes and validation tips.",
+    shortAnswer: "MySQL ERROR 1292 means the date or datetime string you sent is not a valid calendar value - most often seconds = 61 (valid range is 00-59), a month of 13, or an empty string for a DATE column. Fix it by validating the timestamp before insert, using STR_TO_DATE with an explicit format, or sending NULL for empty dates.",
+    cause: "In strict mode, MySQL validates dates and datetimes against the calendar. Seconds must be 00-59, months 01-12, days valid for the month (no Feb 30). A value like '2025-07-20 20:40:61' fails because 61 seconds is impossible. Other causes: empty string '' for a DATE column, a format MySQL does not recognise ('20/07/2025' instead of '2025-07-20'), a TIMESTAMP beyond its 2038-01-19 limit, or a bad value from a CSV import. In non-strict mode MySQL converts invalid dates to '0000-00-00' - which hides the bug.",
+    badCode: `-- Wrong 1: seconds = 61 (valid is 00-59)
+INSERT INTO posts (title, created_at)
+VALUES ('hello', '2025-07-20 20:40:61');
+-- ERROR 1292 (22007): Incorrect datetime value:
+--   '2025-07-20 20:40:61' for column 'created_at' at row 1
+
+-- Wrong 2: empty string for a DATE column
+INSERT INTO orders (order_date) VALUES ('');
+
+-- Wrong 3: wrong format (DD/MM/YYYY)
+INSERT INTO orders (order_date) VALUES ('20/07/2025');
+
+-- Wrong 4: TIMESTAMP beyond 2038
+INSERT INTO events (happened_at) VALUES ('2040-01-01 00:00:00');
+-- TIMESTAMP max is 2038-01-19 03:14:07 UTC`,
+    goodCode: `-- Fix 1: use a valid timestamp
+INSERT INTO posts (title, created_at)
+VALUES ('hello', '2025-07-20 20:40:59');
+
+-- Fix 2: send NULL for an empty date
+INSERT INTO orders (order_date) VALUES (NULL);
+
+-- Fix 3: convert with an explicit format
+INSERT INTO orders (order_date)
+VALUES (STR_TO_DATE('20/07/2025', '%d/%m/%Y'));
+
+-- Fix 4: use DATETIME for dates after 2038
+ALTER TABLE events MODIFY happened_at DATETIME;
+
+-- Fix 5: validate before insert
+-- JS: new Date(str) -> check isNaN before sending
+-- Python: datetime.fromisoformat(str) in a try/except`,
+    steps: [
+      "Read the error - it names the exact bad value and column",
+      "Check the value: seconds must be 00-59, month 01-12, day valid for that month",
+      "If the source sends '' for an empty date, send NULL instead",
+      "If the format is DD/MM/YYYY, convert with STR_TO_DATE('20/07/2025', '%d/%m/%Y')",
+      "If the date is beyond 2038, change the column from TIMESTAMP to DATETIME",
+      "Validate in the app before insert - do not rely on MySQL to catch bad dates"
+    ],
+    faqs: [
+      {q: "Why does '2025-07-20 20:40:61' fail?", a: "Seconds 61 is impossible - the valid range is 00-59. MySQL rejects it in strict mode. Fix the source that generates the timestamp (a bug in a date formatter or a hand-edited CSV)."},
+      {q: "What is the difference between TIMESTAMP and DATETIME?", a: "TIMESTAMP is stored as UTC and has a range of 1970-01-01 to 2038-01-19 (32-bit Unix time limit). DATETIME stores the literal value and has a range of 1000-01-01 to 9999-12-31. Use DATETIME for dates after 2038."},
+      {q: "How do I load dates from a CSV with DD/MM/YYYY format?", a: "Use STR_TO_DATE(col, '%d/%m/%Y') in your INSERT or SET clause. For LOAD DATA: SET order_date = STR_TO_DATE(@date, '%d/%m/%Y'). Do not rely on implicit conversion - it depends on the sql_mode."},
+      {q: "Can I disable strict mode to fix 1292?", a: "Technically yes, but you should not. Non-strict mode converts invalid dates to '0000-00-00', which then fails later comparisons and confuses every report. Fix the input instead."},
+      {q: "How do I validate a date in JavaScript before sending it?", a: "new Date(str) returns Invalid Date if the string cannot be parsed - check isNaN(date.getTime()) before sending. For format checks, use a library like date-fns parse() with an explicit format."}
+    ],
+    related: ['mysql-error-1366-incorrect-integer-value', 'mysql-error-1048-column-cannot-be-null'],
+    deepDive: [
+      {
+        heading: 'Invalid calendar values: the 1292 checklist',
+        blocks: [
+          `Check these in order: seconds 00-59, minutes 00-59, hours 00-23, month 01-12, day valid for the month (Feb 29 only in leap years), year 1000-9999 for DATETIME. Any violation produces 1292.`,
+          `A quick test: \`SELECT CAST('2025-07-20 20:40:61' AS DATETIME);\` in your MySQL client reproduces the error instantly - no table needed. Use this to validate a value before inserting.`
+        ]
+      },
+      {
+        heading: 'TIMESTAMP 2038 limit',
+        blocks: [
+          `TIMESTAMP is a 32-bit Unix timestamp - max 2147483647 seconds = 2038-01-19 03:14:07 UTC. A value beyond that fails with 1292 on insert (or out-of-range 1264 depending on version).`,
+          `Fix: change the column type. \`ALTER TABLE events MODIFY happened_at DATETIME;\` DATETIME stores the literal date with no 2038 limit (range 1000-9999). For new tables, prefer DATETIME unless you specifically need timezone conversion.`
+        ]
+      },
+      {
+        heading: 'STR_TO_DATE: explicit format conversion',
+        blocks: [
+          `If your input is DD/MM/YYYY (common in CSV, Excel exports, and some locales), MySQL's implicit parser rejects it. Use \`STR_TO_DATE('20/07/2025', '%d/%m/%Y')\` to convert explicitly - the format string tells MySQL exactly how to read it.`,
+          `For LOAD DATA: \`LOAD DATA INFILE 'orders.csv' INTO TABLE orders FIELDS TERMINATED BY ',' (id, @date) SET order_date = STR_TO_DATE(@date, '%d/%m/%Y');\` This is the reliable way to import dates in any format.`
+        ]
+      },
+      {
+        heading: 'Application-level validation: the real fix',
+        blocks: [
+          `By the time MySQL raises 1292, the bad value is already in your INSERT. The fix belongs at the boundary: JavaScript \`isNaN(new Date(str).getTime())\`, Python \`datetime.fromisoformat\` in try/except, Go \`time.Parse(time.RFC3339, s)\`. Reject or default to NULL before it reaches SQL.`,
+          `For form inputs, use a date picker that emits ISO 8601 (YYYY-MM-DDTHH:MM:SS). For CSV, validate each date column during the import script and log the bad rows - do not let MySQL be your only validation layer.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1292", "incorrect datetime value mysql", "mysql error 1292 22007", "mysql invalid date fix", "mysql str_to_date"]
+  },
+  {
+    slug: 'mysql-error-1205-lock-wait-timeout',
+    title: "Fix MySQL ERROR 1205: Lock Wait Timeout Exceeded",
+    exactMessage: "ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction",
+    metaTitle: "Fix MySQL ERROR 1205: Lock Wait Timeout Exceeded",
+    metaDescription: "Fix MySQL ERROR 1205 lock wait timeout exceeded. Find the blocking transaction, kill it, break up large updates and tune innodb_lock_wait_timeout.",
+    shortAnswer: "MySQL ERROR 1205 means a transaction waited longer than innodb_lock_wait_timeout (default 50 seconds) for a row lock held by another transaction. Find the blocking session in information_schema.innodb_trx, kill it if idle, or break your large UPDATE into smaller batches that commit incrementally.",
+    cause: "InnoDB uses row-level locks. When transaction A updates a row, transaction B that tries to update the same row waits for A to commit or roll back. If A never commits (an idle connection with an open transaction, a slow query, a forgotten commit in application code), B hits the 50-second default and fails with 1205. Common causes: long-running UPDATE/DELETE in a batch job, an application that opens a transaction and waits on an HTTP call inside it, a reporting query holding locks, or two transactions updating rows in opposite order (deadlock-like pattern).",
+    badCode: `-- Wrong 1: application opens a transaction and never commits
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+-- (HTTP call to payment gateway happens here - takes 60 seconds)
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+-- meanwhile, another session's UPDATE on id = 1 waits 50s then fails:
+-- ERROR 1205 (HY000): Lock wait timeout exceeded; try restarting transaction
+
+-- Wrong 2: one huge UPDATE holding locks for minutes
+UPDATE orders SET status = 'archived' WHERE created_at < '2024-01-01';
+-- locks every matched row until the whole statement finishes
+
+-- Wrong 3: two sessions updating in opposite order
+-- Session A: UPDATE t SET x=1 WHERE id=1; then id=2
+-- Session B: UPDATE t SET x=1 WHERE id=2; then id=1
+-- both wait on each other until timeout`,
+    goodCode: `-- Fix 1: find the blocking transaction
+SELECT trx_id, trx_mysql_thread_id, trx_started,
+       trx_tables_locked, trx_rows_locked
+FROM information_schema.innodb_trx
+ORDER BY trx_started;
+
+-- Fix 2: kill the idle blocker (replace 12345 with the thread id)
+KILL 12345;
+
+-- Fix 3: break large updates into batches
+UPDATE orders SET status = 'archived'
+WHERE created_at < '2024-01-01'
+LIMIT 1000;
+-- repeat until 0 rows affected, committing between batches
+
+-- Fix 4: raise the timeout for a heavy job (session only)
+SET SESSION innodb_lock_wait_timeout = 120;
+
+-- Fix 5: keep transactions short - commit before external calls
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+COMMIT;
+-- do the HTTP call OUTSIDE the transaction
+BEGIN;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;`,
+    steps: [
+      "Run SELECT * FROM information_schema.innodb_trx ORDER BY trx_started; to find the oldest transaction",
+      "Check trx_started - a transaction older than a few seconds is usually the blocker",
+      "Get its thread id (trx_mysql_thread_id) and kill it: KILL <thread_id>",
+      "Review your code: is a transaction left open during an HTTP call or a long computation?",
+      "Break large UPDATE/DELETE into batches of 1000 rows with LIMIT and commit between them",
+      "If a specific job legitimately needs more time, SET SESSION innodb_lock_wait_timeout = 120 for that session"
+    ],
+    faqs: [
+      {q: "What is innodb_lock_wait_timeout?", a: "The number of seconds a transaction waits for a row lock before failing with 1205. Default is 50 seconds. Check with SELECT @@innodb_lock_wait_timeout; and set per session with SET SESSION innodb_lock_wait_timeout = 120."},
+      {q: "How do I find what is blocking my query?", a: "SELECT * FROM information_schema.innodb_trx; lists every open transaction with its start time, thread id and locked rows. The oldest one is usually the blocker. Also check the processlist for long-running queries."},
+      {q: "Can I just increase the timeout?", a: "Increasing innodb_lock_wait_timeout only delays the failure - it does not fix the cause. If the blocker never commits, you will hit 1205 again at 120 seconds instead of 50. Find and fix the long transaction."},
+      {q: "What is the difference between 1205 and a deadlock (1213)?", a: "1205 is a timeout - you waited and the other transaction simply did not finish. 1213 is a deadlock - InnoDB detected a cycle and rolled back one transaction immediately. For 1213 the fix is to retry; for 1205 the fix is to find the idle blocker."},
+      {q: "How do I break up a large UPDATE safely?", a: "Add LIMIT: UPDATE t SET ... WHERE ... LIMIT 1000; run it in a loop until affected rows = 0, committing after each batch. This releases row locks incrementally instead of holding them for the whole update."}
+    ],
+    related: ['mysql-error-1215-cannot-add-foreign-key', 'mysql-error-1452-foreign-key-constraint'],
+    deepDive: [
+      {
+        heading: 'Finding the blocker with innodb_trx',
+        blocks: [
+          `Run \`SELECT trx_id, trx_mysql_thread_id, trx_started, trx_rows_locked, trx_query FROM information_schema.innodb_trx ORDER BY trx_started;\`. The oldest trx_started is almost always the transaction holding the lock.`,
+          `trx_query shows the last SQL that transaction ran - if it is NULL, the transaction is idle (open but doing nothing) and is the top suspect. Kill it with \`KILL <trx_mysql_thread_id>\`.`
+        ]
+      },
+      {
+        heading: 'The idle transaction anti-pattern',
+        blocks: [
+          `An application opens BEGIN, runs an UPDATE, then makes an HTTP call or a long computation before COMMIT. The row stays locked for the entire call - any other session touching that row waits and hits 1205 after 50 seconds.`,
+          `Fix: commit before the external call. If you need atomicity across the call, use a saga pattern or an outbox table - never hold a database transaction open across network I/O.`
+        ]
+      },
+      {
+        heading: 'Batching: commit every 1000 rows',
+        blocks: [
+          `A single \`UPDATE orders SET status = 'archived' WHERE created_at < '2024-01-01'\` on 2 million rows holds locks for minutes. Replace it with a loop: \`UPDATE ... LIMIT 1000;\` commit, repeat until affected rows is 0.`,
+          `In application code: while (affected > 0) { affected = execute("UPDATE ... LIMIT 1000"); commit(); }. In a stored procedure use REPEAT ... UNTIL ROW_COUNT() = 0. Locks are held for milliseconds per batch instead of minutes.`
+        ]
+      },
+      {
+        heading: 'Lock ordering and deadlock avoidance',
+        blocks: [
+          `If session A updates rows in order (1, 2) and session B in order (2, 1), both wait on each other. InnoDB detects the cycle and rolls back one with 1213 - but if one session is just slow, you get 1205 instead.`,
+          `Fix: always acquire locks in a consistent order (e.g. ascending primary key). In application code, sort the ids before updating. For multi-row updates, use a single statement with ORDER BY id so InnoDB locks in a predictable order.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1205", "lock wait timeout exceeded", "mysql 1205 hy000", "mysql innodb lock wait", "mysql kill blocking transaction"]
+  },
+  {
+    slug: 'postgresql-error-22p02-invalid-input-syntax',
+    title: "Fix PostgreSQL ERROR 22P02: invalid input syntax for type",
+    exactMessage: "ERROR: invalid input syntax for type integer: \"abc\"",
+    metaTitle: "Fix PostgreSQL 22P02: invalid input syntax for type",
+    metaDescription: "Fix PostgreSQL 22P02 invalid input syntax for type. See how empty strings, wrong formats and CSV imports fail type parsing, with real queries and fixes.",
+    shortAnswer: "PostgreSQL 22P02 means a value could not be parsed into the column's data type - most often an empty string '' sent to an integer column, a non-numeric text like 'abc', or a CSV field with quotes. Unlike MySQL, Postgres never silently coerces bad input. Fix it by sending NULL for empty values, converting with CAST, or validating at the application boundary.",
+    cause: "PostgreSQL rejects any value that cannot be parsed as the target type - there is no implicit coercion like MySQL. An empty string '' is a valid TEXT but not a valid INTEGER; '19.99' is valid NUMERIC but fails for INTEGER; 'abc' fails for any numeric type. Common sources: Excel CSV exports that turn empty cells into '', ORM code that sends '' for an unfilled integer field, a foreign key column whose type changed from text to integer while old data remains, or a Unicode BOM at the start of a CSV file. The error message names the exact offending value in quotes.",
+    badCode: `-- Wrong 1: empty string for an integer column
+INSERT INTO users (name, age) VALUES ('samrat', '');
+-- ERROR: invalid input syntax for type integer: ""
+
+-- Wrong 2: fractional value into an integer column
+INSERT INTO invoice (subtotal) VALUES (19.99);
+-- ERROR: invalid input syntax for type integer: "19.99"
+
+-- Wrong 3: non-numeric text from a CSV or form
+INSERT INTO orders (user_id) VALUES ('Build');
+-- ERROR: invalid input syntax for type integer: "Build"
+
+-- Wrong 4: CSV with BOM - the first value has an invisible prefix
+-- COPY users FROM 'data.csv' CSV;
+-- ERROR: invalid input syntax for type integer: "\\ufeff1"`,
+    goodCode: `-- Fix 1: send NULL instead of empty string
+INSERT INTO users (name, age) VALUES ('samrat', NULL);
+
+-- Fix 2: use the right type for fractional values
+ALTER TABLE invoice ALTER COLUMN subtotal TYPE NUMERIC(10,2);
+
+-- Fix 3: convert explicitly where safe
+INSERT INTO orders (user_id)
+VALUES (CAST('42' AS INTEGER));
+
+-- Fix 4: guard against empty strings with NULLIF
+SELECT CAST(NULLIF($1, '') AS INTEGER);
+
+-- Fix 5: strip the BOM before COPY
+-- In Python: open(file, encoding='utf-8-sig')
+COPY users FROM 'data.csv' CSV;
+
+-- Fix 6: find the bad rows before import
+SELECT id, age FROM staging_users
+WHERE age !~ '^[0-9]+$';`,
+    steps: [
+      "Read the error - it quotes the exact bad value ('' or '19.99' or 'abc')",
+      "Check the column type: \\d users in psql, or information_schema.columns",
+      "If the value is '', send NULL instead - Postgres will not coerce it for you",
+      "If the value is fractional into an integer column, change the column type to NUMERIC",
+      "If the value is text from a CSV, validate with a regex before import: WHERE col !~ '^[0-9]+$'",
+      "If a Unicode BOM is present, open the CSV with utf-8-sig encoding"
+    ],
+    faqs: [
+      {q: "Why does MySQL accept '' but PostgreSQL does not?", a: "MySQL (non-strict) silently coerces '' to 0. PostgreSQL never coerces - it rejects any value that cannot be parsed as the target type. This is safer but means you must send NULL explicitly for missing values."},
+      {q: "How do I convert a text column to integer safely?", a: "Use USING with a guard: ALTER TABLE t ALTER COLUMN c TYPE INTEGER USING (NULLIF(c, '')::integer); Test the cast first with SELECT NULLIF(c, '')::integer FROM t WHERE c !~ '^[0-9]+$'; to find bad rows."},
+      {q: "What is 22P02 vs 42883?", a: "22P02 is invalid_text_representation - the value exists but cannot be parsed as the type. 42883 is undefined_function - no operator or cast exists for the types you used. Both are type errors but different stages."},
+      {q: "How do I import a CSV with empty numeric cells?", a: "PostgreSQL COPY treats an empty field as NULL only if you use the FORCE_NULL option: COPY t FROM 'file.csv' CSV FORCE_NULL (age). Without it, '' is passed as text and fails for integer columns."},
+      {q: "Why does the error say 'invalid input syntax for type integer' but my column is BIGINT?", a: "The parser message uses the base type name. BIGINT parsing delegates to the integer parser, so the message says integer. The fix is the same - send NULL or a valid numeric string."}
+    ],
+    related: ['postgresql-column-does-not-exist', 'mysql-error-1366-incorrect-integer-value'],
+    deepDive: [
+      {
+        heading: 'PostgreSQL never coerces: unlike MySQL',
+        blocks: [
+          `MySQL in non-strict mode converts '' to 0, '19.99' to 20, 'abc' to 0. PostgreSQL does none of that - it raises 22P02 immediately. This is a feature, not a bug: silent conversion corrupts data.`,
+          `The practical consequence: always send NULL for missing values, use NUMERIC for fractional numbers, and validate text before casting. If you are migrating from MySQL, this is the #1 source of unexpected failures.`
+        ]
+      },
+      {
+        heading: 'Finding bad rows before the import fails',
+        blocks: [
+          `Load your CSV into a staging table with all TEXT columns first. Then find rows that will fail: \`SELECT id, age FROM staging WHERE age !~ '^[0-9]+$';\`. Fix or exclude them, then cast into the real table.`,
+          `For a CAST migration: \`ALTER TABLE t ALTER COLUMN c TYPE INTEGER USING (CASE WHEN c ~ '^[0-9]+$' THEN c::integer ELSE NULL END);\` - rows that fail become NULL instead of aborting the migration.`
+        ]
+      },
+      {
+        heading: 'CSV BOM: the invisible 22P02 cause',
+        blocks: [
+          `Windows editors (Notepad, Excel) often save UTF-8 files with a BOM - a 3-byte prefix at the start of the file. PostgreSQL reads it as part of the first value: \\ufeff1 is not a valid integer.`,
+          `Fix: open the file with utf-8-sig in Python (\`open(path, encoding='utf-8-sig')\`), or strip the BOM with \`sed -i '1s/^\\xef\\xbb\\xbf//' data.csv\` on Linux. Then re-run COPY.`
+        ]
+      },
+      {
+        heading: 'ORM traps: empty string for IntegerField',
+        blocks: [
+          `Django: \`User.objects.create(age='')\` bypasses form validation and sends '' to an integer column - 22P02. Prisma catches it at the type level (Int does not accept ''). Laravel: \`$user->age = ''\` sends an empty string unless the model casts it.`,
+          `Fix at the boundary: Django forms with \`clean_age\` returning None for '', Pydantic \`Optional[int]\` with a validator, Laravel \`$casts = ['age' => 'integer']\` and nullable rules. Convert '' to NULL before the ORM sees it.`
+        ]
+      }
+    ],
+    searchKeywords: ["postgresql 22p02", "invalid input syntax for type integer", "postgres error 22p02", "postgresql invalid input syntax", "postgres cast integer error"]
+  },
+  {
+    slug: 'mysql-error-1136-column-count-mismatch',
+    title: "Fix MySQL ERROR 1136: Column Count Doesn't Match Value Count",
+    exactMessage: "ERROR 1136 (21S01): Column count doesn't match value count at row 1",
+    metaTitle: "Fix MySQL ERROR 1136: Column Count Doesn't Match",
+    metaDescription: "Fix MySQL ERROR 1136 'Column count doesn't match value count'. Align your INSERT column list with VALUES, fix INSERT...SELECT and migration scripts with real SQL.",
+    shortAnswer: "MySQL ERROR 1136 means the number of columns in your INSERT (or the target table in INSERT...SELECT) does not equal the number of values you supplied. Fix it by counting the columns and values - a missing comma, a multi-row VALUES with uneven rows, or an INSERT...SELECT with a different column count are the usual causes.",
+    cause: "The INSERT statement must list N columns and supply exactly N values per row. ERROR 1136 fires when they differ: INSERT INTO users (a, b) VALUES (1) - 2 columns, 1 value; or INSERT INTO users (a, b) VALUES (1, 2), (3) - second row has 1 value; or INSERT INTO users (a, b) SELECT x FROM other - SELECT returns 1 column for 2 targets. A trailing comma in the column list or the values list also shifts the count. In INSERT...SELECT, the SELECT list count must match the target column count exactly.",
+    badCode: `-- Wrong 1: 2 columns, 1 value
+INSERT INTO users (name, email) VALUES ('samrat');
+-- ERROR 1136 (21S01): Column count doesn't match value count at row 1
+
+-- Wrong 2: multi-row VALUES with uneven rows
+INSERT INTO users (name, email) VALUES
+  ('a', 'a@x.com'),
+  ('b');  -- second row missing email
+-- ERROR 1136: Column count doesn't match value count at row 2
+
+-- Wrong 3: INSERT...SELECT column count mismatch
+INSERT INTO users (name, email)
+SELECT username FROM old_users;
+-- ERROR 1136: 2 target columns, SELECT returns 1
+
+-- Wrong 4: trailing comma in the column list
+INSERT INTO users (name, email,) VALUES ('a', 'a@x.com');`,
+    goodCode: `-- Fix 1: match the counts
+INSERT INTO users (name, email) VALUES ('samrat', 'samrat@x.com');
+
+-- Fix 2: every row must have the same number of values
+INSERT INTO users (name, email) VALUES
+  ('a', 'a@x.com'),
+  ('b', 'b@x.com');
+
+-- Fix 3: SELECT the same number of columns
+INSERT INTO users (name, email)
+SELECT username, email FROM old_users;
+
+-- Fix 4: remove the trailing comma
+INSERT INTO users (name, email) VALUES ('a', 'a@x.com');
+
+-- Diagnostic: verify the table's columns
+SHOW COLUMNS FROM users;
+
+-- For a migration script, check the SELECT first
+SELECT username, email FROM old_users LIMIT 1;`,
+    steps: [
+      "Count the columns in the INSERT column list: (name, email) = 2",
+      "Count the values in the first VALUES row: ('a') = 1 - they must match",
+      "For multi-row VALUES, check every row - each must have the same count",
+      "For INSERT...SELECT, run the SELECT alone and count its columns",
+      "Remove trailing commas in either list - they shift the count",
+      "Run SHOW COLUMNS FROM table to confirm the actual column list"
+    ],
+    faqs: [
+      {q: "Why does the error say 'at row 1' when the problem is elsewhere?", a: "Row 1 is the first VALUES row. If the count matches on row 1 but fails on row 2, the message says 'at row 2'. Always check the row number - it points to the first mismatched row."},
+      {q: "What is the difference between 1136 and 1054?", a: "1136 is a count mismatch - the number of columns and values differ. 1054 is an unknown column name - a column in your list does not exist. 1054 names the bad column; 1136 tells you to count."},
+      {q: "Can INSERT...SELECT cause 1136 even with matching names?", a: "Yes - the SELECT list must have the same number of expressions as the target column list. Column names do not matter, only the count. If SELECT has 3 columns and the target has 2, 1136 fires."},
+      {q: "How do I fix 1136 in a LOAD DATA statement?", a: "LOAD DATA maps fields to columns positionally. If your CSV has 5 fields and the table has 6 columns, add a session variable for the missing one: LOAD DATA ... (id, name, @skip, email) SET ... . Or list fewer columns explicitly: (id, name, email)."},
+      {q: "Does a DEFAULT value let me omit a column from the VALUES list?", a: "No - you must still list every column you are inserting, with the same number of values. To use a DEFAULT, either list the column and pass DEFAULT, or omit the column from both the column list and the values list."}
+    ],
+    related: ['mysql-error-1064-sql-syntax', 'mysql-error-1048-column-cannot-be-null'],
+    deepDive: [
+      {
+        heading: 'Counting columns and values: the 30-second check',
+        blocks: [
+          `Write the column list and the first VALUES row on two lines and count: columns (a, b, c) = 3, values (1, 2, 3) = 3. If they differ, you have 1136. For multi-row VALUES, count each row - the error names the first row where the count differs.`,
+          `A common trap: a trailing comma. \`(a, b,)\` looks like 2 columns but MySQL sees 3 items with the last empty - count 3 vs 2 values. Remove the trailing comma.`
+        ]
+      },
+      {
+        heading: 'INSERT...SELECT: column counts must align',
+        blocks: [
+          `\`INSERT INTO users (name, email) SELECT username FROM old_users\` fails because the target has 2 columns and the SELECT returns 1. The names do not matter - only the count. Fix: \`SELECT username, email FROM old_users\`.`,
+          `Always run the SELECT alone first and count its columns. If it returns * from a wide table, list the columns explicitly to control the count: \`SELECT username, email, created_at FROM old_users\`.`
+        ]
+      },
+      {
+        heading: 'Migration script with truncated field lists',
+        blocks: [
+          `Exported SQL dumps sometimes have truncated field lists when a script edits them - a missing column name or value shifts every subsequent row. The error points at the first affected row.`,
+          `Diff the dump against \`SHOW CREATE TABLE\` to see what is missing. For large dumps, load into a staging table with all TEXT columns first, then INSERT INTO real_table SELECT with the exact column list.`
+        ]
+      },
+      {
+        heading: 'LOAD DATA: positional field mapping',
+        blocks: [
+          `LOAD DATA maps CSV fields to columns in order. If the CSV has 5 fields and you list 6 columns, 1136 fires. Use session variables for fields you want to skip: \`LOAD DATA ... INTO TABLE t (id, name, @skip, email)\`.`,
+          `Or list fewer columns: \`LOAD DATA ... INTO TABLE t (id, name, email)\` - the remaining columns take their DEFAULT. Verify the CSV field count first: \`awk -F',' '{print NF}' data.csv | sort -u\`.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1136", "column count doesn't match value count", "mysql 1136 21s01", "mysql insert column count", "mysql 1136 fix"]
   }
 
 ];

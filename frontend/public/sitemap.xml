@@ -792,4 +792,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1366-incorrect-integer-value</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1292-incorrect-datetime-value</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1205-lock-wait-timeout</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/postgresql-error-22p02-invalid-input-syntax</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1136-column-count-mismatch</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>

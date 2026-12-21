@@ -142,6 +142,11 @@ const ROUTE_MAP = {
   '/sql-errors/mysql-error-1048-column-cannot-be-null': '/sql-errors/mysql-error-1048-column-cannot-be-null',
   '/sql-errors/postgresql-password-authentication-failed': '/sql-errors/postgresql-password-authentication-failed',
   '/sql-errors/mysql-error-1215-cannot-add-foreign-key': '/sql-errors/mysql-error-1215-cannot-add-foreign-key',
+  '/sql-errors/mysql-error-1366-incorrect-integer-value': '/sql-errors/mysql-error-1366-incorrect-integer-value',
+  '/sql-errors/mysql-error-1292-incorrect-datetime-value': '/sql-errors/mysql-error-1292-incorrect-datetime-value',
+  '/sql-errors/mysql-error-1205-lock-wait-timeout': '/sql-errors/mysql-error-1205-lock-wait-timeout',
+  '/sql-errors/postgresql-error-22p02-invalid-input-syntax': '/sql-errors/postgresql-error-22p02-invalid-input-syntax',
+  '/sql-errors/mysql-error-1136-column-count-mismatch': '/sql-errors/mysql-error-1136-column-count-mismatch',
 };
 
 const PORT = 4173;
