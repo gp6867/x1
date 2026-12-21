@@ -158,6 +158,11 @@ const ROUTE_MAP = {
   '/react-errors/hydration-failed-initial-ui-does-not-match': '/react-errors/hydration-failed-initial-ui-does-not-match',
   '/react-errors/invalid-hook-call': '/react-errors/invalid-hook-call',
   '/react-errors/each-child-in-list-unique-key-prop': '/react-errors/each-child-in-list-unique-key-prop',
+  '/react-errors/too-many-renders-react-limits-number-of-renders': '/react-errors/too-many-renders-react-limits-number-of-renders',
+  '/react-errors/objects-are-not-valid-as-react-child': '/react-errors/objects-are-not-valid-as-react-child',
+  '/react-errors/cannot-update-component-while-rendering-different-component': '/react-errors/cannot-update-component-while-rendering-different-component',
+  '/react-errors/reactdom-render-not-supported-react-18': '/react-errors/reactdom-render-not-supported-react-18',
+  '/react-errors/module-not-found-cant-resolve-react': '/react-errors/module-not-found-cant-resolve-react',
 };
 
 const PORT = 4173;

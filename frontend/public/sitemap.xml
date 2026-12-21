@@ -888,4 +888,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/too-many-renders-react-limits-number-of-renders</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/objects-are-not-valid-as-react-child</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/cannot-update-component-while-rendering-different-component</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/reactdom-render-not-supported-react-18</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/react-errors/module-not-found-cant-resolve-react</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>
