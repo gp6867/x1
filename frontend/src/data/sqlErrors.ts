@@ -1776,6 +1776,515 @@ SELECT username, email FROM old_users LIMIT 1;`,
       }
     ],
     searchKeywords: ["mysql error 1136", "column count doesn't match value count", "mysql 1136 21s01", "mysql insert column count", "mysql 1136 fix"]
+  },
+  {
+    slug: 'mysql-error-1264-out-of-range-value',
+    title: "Fix MySQL ERROR 1264: Out of Range Value for Column",
+    exactMessage: "ERROR 1264 (22003): Out of range value for column 'age' at row 1",
+    metaTitle: "Fix MySQL ERROR 1264: Out of Range Value for Column",
+    metaDescription: "Fix MySQL ERROR 1264 (22003) out of range value. Widen TINYINT/SMALLINT, fix UNSIGNED negatives, DECIMAL precision and auto-increment ceiling with real SQL.",
+    shortAnswer: "MySQL ERROR 1264 means a number you sent does not fit the column's numeric range. TINYINT maxes at 127 signed (255 unsigned), SMALLINT at 32,767, INT at ~2.1 billion, and DECIMAL(5,2) only holds 3 digits before the decimal. In strict mode MySQL rejects the value; in non-strict mode it silently clamps it - which corrupts data. Fix by widening the column type or fixing the value at source.",
+    cause: "Every MySQL numeric type has a fixed range. ERROR 1264 fires when the value exceeds it: a TINYINT receiving 999, an INT reaching its 2,147,483,647 ceiling, a negative number into an UNSIGNED column, a DECIMAL(5,2) receiving 1000.00 (p - s = 3 digits before the decimal), or a SUM() that overflows the result type. There is also an auto-increment ceiling: an INT primary key cannot advance past ~2.1 billion. Note: this is different from ERROR 1366 (incorrect value) - 1264 is a valid number that is too large; 1366 is a value that cannot be parsed as a number at all.",
+    badCode: `-- Wrong 1: TINYINT (max 127 signed) receives 999
+INSERT INTO flags (level) VALUES (999);
+-- ERROR 1264 (22003): Out of range value for column 'level' at row 1
+
+-- Wrong 2: negative value into UNSIGNED column
+INSERT INTO inventory (quantity) VALUES (-5);
+-- quantity is INT UNSIGNED - no room below zero
+-- ERROR 1264: Out of range value for column 'quantity' at row 1
+
+-- Wrong 3: DECIMAL(5,2) holds only 3 digits before decimal
+INSERT INTO invoice (amount) VALUES (1000.00);
+-- ERROR 1264: Out of range value for column 'amount' at row 1
+
+-- Wrong 4: arithmetic / SUM overflow
+SELECT SUM(big_count) FROM events;
+-- ERROR 1264 if the sum exceeds the result column type
+
+-- Wrong 5: auto-increment ceiling
+-- INT primary key reached 2147483647 - next insert fails with 1264`,
+    goodCode: `-- Fix 1: widen the column to match real data
+ALTER TABLE flags MODIFY level SMALLINT;   -- max 32,767
+-- or INT if you need larger
+
+-- Fix 2: drop UNSIGNED if negatives are legitimate
+ALTER TABLE inventory MODIFY quantity INT;
+
+-- Fix 3: widen DECIMAL precision
+ALTER TABLE invoice MODIFY amount DECIMAL(10,2);  -- 8 digits before decimal
+
+-- Fix 4: cast the operand to a wider type before the math
+SELECT SUM(CAST(big_count AS DECIMAL(20,0))) FROM events;
+
+-- Fix 5: migrate INT primary key to BIGINT (auto-increment ceiling)
+ALTER TABLE events MODIFY id BIGINT AUTO_INCREMENT;
+
+-- Diagnostic: check the current type and range
+SHOW COLUMNS FROM flags LIKE 'level';
+-- Check auto-increment near ceiling:
+SELECT AUTO_INCREMENT FROM information_schema.TABLES
+WHERE TABLE_NAME = 'events';`,
+    steps: [
+      "Read the error - it names the column and the offending value",
+      "Check the column type: SHOW COLUMNS FROM flags LIKE 'level'; - TINYINT, SMALLINT, INT, DECIMAL?",
+      "Compare the value against the type range: TINYINT 127/255, SMALLINT 32,767, INT ~2.1B",
+      "If the data is real, widen the column: ALTER TABLE t MODIFY col SMALLINT/BIGINT",
+      "If the value is wrong (parsing bug, misplaced decimal), fix it at source - widening just hides the bug",
+      "For auto-increment ceiling, migrate the key to BIGINT: ALTER TABLE t MODIFY id BIGINT AUTO_INCREMENT"
+    ],
+    faqs: [
+      {q: "What is the difference between ERROR 1264 and 1366?", a: "1264 is out of range - a valid number (999) that exceeds TINYINT's max (127). 1366 is incorrect value - a value that cannot be parsed as a number at all ('' or 'abc'). 1264 means widen the column; 1366 means send a valid value or NULL."},
+      {q: "Why did my INSERT silently save a different number?", a: "You are in non-strict sql_mode. MySQL clamps 999 to 127 and turns the error into a warning - the insert succeeds with wrong data. Enable STRICT_TRANS_TABLES (default since MySQL 5.7) so it fails loudly instead."},
+      {q: "How do I fix a negative value into an UNSIGNED column?", a: "If negatives are legitimate (refunds, adjustments), drop UNSIGNED: ALTER TABLE t MODIFY col INT;. If negatives are bugs, fix the source. UNSIGNED is only for columns that are truly never negative."},
+      {q: "What is the auto-increment ceiling?", a: "An INT primary key can only hold up to 2,147,483,647. Once the counter reaches that, the next INSERT fails with 1264. High-churn tables hit it with far fewer live rows because gaps are not reused. Fix: ALTER TABLE t MODIFY id BIGINT AUTO_INCREMENT;."},
+      {q: "How do I check how close my auto-increment is to the ceiling?", a: "Run SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_NAME = 'your_table';. If it is near 2147483647 for an INT column, migrate to BIGINT before it fails in production."}
+    ],
+    related: ['mysql-error-1366-incorrect-integer-value', 'mysql-error-1048-column-cannot-be-null'],
+    deepDive: [
+      {
+        heading: 'The 5 scenarios that produce ERROR 1264',
+        blocks: [
+          `ByteBase's reference breaks 1264 into five distinct causes, each with a different fix: value exceeds the integer type, negative into UNSIGNED, DECIMAL(p,s) precision overflow, arithmetic/aggregate overflow, and auto-increment ceiling.`,
+          `Identify which one you hit by checking the column type and the value in the error message. A TINYINT receiving 999 is scenario 1 (widen the column). A DECIMAL(5,2) receiving 1000.00 is scenario 3 (widen the precision). An INT id at 2.1B is scenario 5 (migrate to BIGINT).`
+        ]
+      },
+      {
+        heading: 'Strict mode vs silent clamping',
+        blocks: [
+          `In non-strict sql_mode, MySQL converts 1264 into a warning and quietly clamps the value to the column limit - 999 becomes 127 for TINYINT. The INSERT "succeeds" with data you did not intend.`,
+          `Under STRICT_TRANS_TABLES (on by default since MySQL 5.7), the INSERT fails loudly with 1264. ByteBase's advice: "A loud error beats silent data corruption every time." Keep strict mode on and fix the column or the value.`
+        ]
+      },
+      {
+        heading: 'Auto-increment ceiling: the 2.1 billion wall',
+        blocks: [
+          `An INT primary key stops at 2,147,483,647. Because auto-increment never reuses gaps left by deleted rows, a high-churn table reaches the wall with far fewer than 2.1 billion live rows. The next INSERT fails with 1264.`,
+          `Fix: ALTER TABLE events MODIFY id BIGINT AUTO_INCREMENT;. Check early with SELECT AUTO_INCREMENT FROM information_schema.TABLES WHERE TABLE_NAME = 'events';. If it is above ~1.5 billion, plan the migration now - not after the outage.`
+        ]
+      },
+      {
+        heading: 'Arithmetic overflow: the column is fine, the expression is not',
+        blocks: [
+          `Sometimes the column type is correct but the SUM() or multiplication overflows the result type. Example: SUM(big_count) where big_count is INT and the total exceeds 2.1 billion.`,
+          `Cast the operand before the math: SELECT SUM(CAST(big_count AS DECIMAL(20,0))) FROM events;. Or widen the result column if you store the aggregate. MySQL's DECIMAL(20,0) holds 20 digits - enough for almost any aggregate.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1264", "out of range value for column", "mysql error 1264 22003", "mysql tinyint overflow", "mysql auto increment ceiling"]
+  },
+  {
+    slug: 'mysql-error-1213-deadlock-found',
+    title: "Fix MySQL ERROR 1213: Deadlock Found When Trying to Get Lock",
+    exactMessage: "ERROR 1213 (40001): Deadlock found when trying to get lock; try restarting transaction",
+    metaTitle: "Fix MySQL ERROR 1213: Deadlock Found When Getting Lock",
+    metaDescription: "Fix MySQL ERROR 1213 deadlock. Read SHOW ENGINE INNODB STATUS, find the lock cycle, reorder writes and add retry logic with real SQL and application code.",
+    shortAnswer: "MySQL ERROR 1213 means InnoDB detected a lock cycle between two or more transactions and rolled one back to break it. This is not a bug - it is normal under concurrency. Fix it by reading SHOW ENGINE INNODB STATUS for the lock cycle, acquiring locks in a consistent order, keeping transactions short, and adding retry logic in your application for the transaction that was rolled back.",
+    cause: "InnoDB uses row-level locks. When transaction A holds a lock that B needs, and B holds a lock that A needs, neither can proceed - a deadlock. InnoDB detects the cycle automatically and rolls back the transaction with the smallest amount of work (usually fewer rows modified). The application receives ERROR 1213. Common patterns: two transactions updating rows in opposite order (A: 1 then 2; B: 2 then 1), a transaction upgrading an S lock to an X lock while another holds a conflicting request, or gap locks on secondary indexes. Deadlocks are a normal consequence of concurrent transactions - the fix is not to eliminate them entirely but to make them rare and handle them gracefully.",
+    badCode: `-- Wrong 1: opposite lock order between two sessions
+-- Session A:
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+-- Session B (simultaneously):
+BEGIN;
+UPDATE accounts SET balance = balance - 50 WHERE id = 2;
+UPDATE accounts SET balance = balance + 50 WHERE id = 1;
+COMMIT;
+-- One of them gets:
+-- ERROR 1213 (40001): Deadlock found when trying to get lock
+
+-- Wrong 2: S lock then X lock upgrade
+-- Session A: SELECT * FROM t WHERE id = 1 LOCK IN SHARE MODE;
+-- Session B: DELETE FROM t WHERE id = 1;  (wants X lock, blocks)
+-- Session A: DELETE FROM t WHERE id = 1;  (wants X lock, deadlock)
+
+-- Wrong 3: long transaction holding many row locks
+BEGIN;
+UPDATE orders SET status = 'processing';  -- full table scan, holds many locks
+-- ... slow application code ...
+COMMIT;
+-- another session touching any of those rows may deadlock`,
+    goodCode: `-- Fix 1: read the deadlock cycle
+SHOW ENGINE INNODB STATUS;
+-- Look for LATEST DETECTED DEADLOCK section -
+-- it prints WAITING and HOLDS for both transactions
+
+-- Fix 2: acquire locks in a consistent order (ascending id)
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+-- Other session must use the SAME order: id 1 then id 2
+
+-- Fix 3: sort ids before multi-row updates
+-- Instead of: UPDATE t SET ... WHERE id IN (3, 1, 2);
+-- Do:         UPDATE t SET ... WHERE id IN (1, 2, 3) ORDER BY id;
+
+-- Fix 4: keep transactions short - no HTTP calls inside
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+COMMIT;
+-- do external call OUTSIDE the transaction
+BEGIN;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+
+-- Fix 5: retry the rolled-back transaction (application level)
+-- Python example:
+-- for attempt in range(3):
+--     try:
+--         run_transaction()
+--         break
+--     except DeadlockError:
+--         time.sleep(0.1 * (attempt + 1))`,
+    steps: [
+      "Run SHOW ENGINE INNODB STATUS and read the LATEST DETECTED DEADLOCK section - it names both transactions and the exact lock cycle",
+      "Identify the two transactions and the rows they were touching - the WAITING and HOLDS lines show the lock mode and index",
+      "If both transactions touch the same rows in different order, enforce a consistent order (ascending primary key)",
+      "Keep transactions short - never hold a transaction open across an HTTP call or long computation",
+      "Add retry logic in your application: catch deadlock (1213), sleep briefly, retry the whole transaction",
+      "For gap-lock deadlocks on secondary indexes, review the query plan - a missing index causes broader locking"
+    ],
+    faqs: [
+      {q: "Is ERROR 1213 a bug in MySQL?", a: "No. Deadlocks are a normal consequence of concurrent transactions. InnoDB detects them automatically and rolls back one transaction to break the cycle. The application receives 1213 - it should retry. The goal is to make deadlocks rare, not impossible."},
+      {q: "How do I read the deadlock details?", a: "Run SHOW ENGINE INNODB STATUS and find LATEST DETECTED DEADLOCK. It shows both transactions, the SQL they were running, the index used, and the lock modes (WAITING / HOLDS). This is the only reliable way to see the exact cycle."},
+      {q: "What is the difference between 1213 and 1205?", a: "1213 is a deadlock - InnoDB detected a cycle and rolled back one transaction immediately. 1205 is a lock wait timeout - you waited (default 50s) for a lock that was never released. 1213 requires retry; 1205 requires finding the idle blocker."},
+      {q: "Should I just disable deadlock detection?", a: "No. innodb_deadlock_detect=OFF makes MySQL wait for innodb_lock_wait_timeout instead of rolling back immediately - it turns fast deadlocks into slow timeouts. Keep detection on."},
+      {q: "How do I add retry logic for 1213?", a: "Wrap the whole transaction in a loop: catch the deadlock error, sleep briefly (with jitter), and retry. Retry 3-5 times. The transaction that InnoDB rolled back is usually the smaller one - it is safe to retry from scratch."}
+    ],
+    related: ['mysql-error-1205-lock-wait-timeout', 'mysql-error-1215-cannot-add-foreign-key'],
+    deepDive: [
+      {
+        heading: 'Reading the LATEST DETECTED DEADLOCK section',
+        blocks: [
+          `SHOW ENGINE INNODB STATUS prints a section called LATEST DETECTED DEADLOCK. It shows two transactions: TRANSACTION 1 (often the one that was rolled back) and TRANSACTION 2. For each, you see the SQL it was running, the index used, and the lock modes - WAITING and HOLDS.`,
+          `The key lines are WAITING and HOLDS. If transaction A HOLDS lock on row 1 and WAITS for row 2, while B HOLDS row 2 and WAITS for row 1 - that is the cycle. The fix is to make both touch rows in the same order (usually ascending primary key).`
+        ]
+      },
+      {
+        heading: 'Consistent lock ordering: the primary fix',
+        blocks: [
+          `The classic deadlock pattern is two transactions updating rows in opposite order: A does id 1 then id 2, B does id 2 then id 1. Both wait for each other. The fix is trivial: both use ascending id order.`,
+          `For multi-row updates, add ORDER BY id: UPDATE accounts SET balance = balance - 100 WHERE id IN (2, 1) ORDER BY id;. In application code, sort the ids before issuing the update. This eliminates the most common deadlock pattern.`
+        ]
+      },
+      {
+        heading: 'Short transactions: never hold a lock across I/O',
+        blocks: [
+          `A transaction that opens, runs an UPDATE, then makes an HTTP call holds the row lock for the entire network round-trip - seconds or minutes. Any other transaction touching that row blocks, and if two such transactions collide, deadlock.`,
+          `Fix: commit before the external call. If you need atomicity across the call, use a saga pattern or an outbox table. The rule: no HTTP, no file I/O, no sleep inside a database transaction.`
+        ]
+      },
+      {
+        heading: 'Retry logic: the only way to handle deadlocks',
+        blocks: [
+          `InnoDB rolls back the smaller transaction to break the cycle - your application receives 1213. It is safe (and expected) to retry the entire transaction from the beginning.`,
+          `Python: catch DeadlockError, sleep 0.1 * attempt seconds, retry up to 3-5 times. Java: catch SQLException with error code 1213, retry. The brief jitter prevents both transactions from retrying at the same instant and deadlocking again.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1213", "deadlock found when trying to get lock", "mysql 1213 40001", "mysql deadlock fix", "innodb deadlock retry"]
+  },
+  {
+    slug: 'mysql-error-2006-server-has-gone-away',
+    title: "Fix MySQL ERROR 2006: MySQL Server Has Gone Away",
+    exactMessage: "ERROR 2006 (HY000): MySQL server has gone away",
+    metaTitle: "Fix MySQL ERROR 2006: MySQL Server Has Gone Away",
+    metaDescription: "Fix MySQL ERROR 2006 'MySQL server has gone away'. Check wait_timeout, max_allowed_packet, connection reuse and Docker networking with real commands.",
+    shortAnswer: "MySQL ERROR 2006 means the client lost its connection to mysqld - most often because the server timed out and closed it (default wait_timeout is 8 hours), or you tried to send a packet larger than max_allowed_packet. Fix by increasing wait_timeout, raising max_allowed_packet, checking your connection pool for stale connections, or pinging the connection before use.",
+    cause: "The server closes a connection when it is idle longer than wait_timeout (default 28,800 seconds = 8 hours). The next query on that connection fails with 2006. Other causes: a packet larger than max_allowed_packet (default 64 MB in MySQL 8.0; 4 MB in older versions) triggers an immediate disconnect; the server was restarted; a DBA killed the thread with KILL; the network dropped an idle TCP connection; or a PHP/Java/Node connection pool handed out a stale connection that the server had already closed. On Windows, the client may not detect the disconnect until it tries to read the response - the error surfaces later than expected.",
+    badCode: `-- Wrong 1: connection idle longer than wait_timeout
+-- Connection opened at 9:00, no queries until 18:00 (9 hours later)
+SELECT * FROM users;
+-- ERROR 2006 (HY000): MySQL server has gone away
+
+-- Wrong 2: packet larger than max_allowed_packet
+INSERT INTO files (data) VALUES (<a 100 MB blob>);
+-- max_allowed_packet is 64 MB in MySQL 8.0
+-- ERROR 2006: MySQL server has gone away
+
+-- Wrong 3: stale connection from a pool
+-- App gets connection C from pool; C was closed by server 10 minutes ago
+-- App runs query on C -> ERROR 2006
+-- (a fresh connection would work - this is a pool staleness bug)
+
+-- Wrong 4: server restarted while client held a connection
+-- App keeps connection open across a MySQL restart
+-- First query after restart -> ERROR 2006`,
+    goodCode: `-- Fix 1: check current timeouts
+SHOW VARIABLES LIKE 'wait_timeout';
+SHOW VARIABLES LIKE 'max_allowed_packet';
+
+-- Fix 2: raise wait_timeout (session or global)
+SET GLOBAL wait_timeout = 86400;  -- 24 hours
+-- or in my.cnf:
+-- [mysqld]
+-- wait_timeout = 86400
+
+-- Fix 3: raise max_allowed_packet for large blobs
+SET GLOBAL max_allowed_packet = 268435456;  -- 256 MB
+-- or in my.cnf:
+-- max_allowed_packet = 256M
+
+-- Fix 4: ping the connection before use (application level)
+-- Python (mysql-connector):
+-- conn.ping(reconnect=True)
+-- Java (JDBC): connection.isValid(2)
+-- Node (mysql2): pool.query handles reconnect automatically
+
+-- Fix 5: enable auto-reconnect on the client
+-- mysql CLI: mysql --reconnect
+-- JDBC: autoReconnect=true in connection string
+
+-- Fix 6: check if the server is actually up
+SHOW STATUS LIKE 'Uptime';
+-- Uptime near 0 means the server just restarted - that was the cause`,
+    steps: [
+      "Check wait_timeout: SHOW VARIABLES LIKE 'wait_timeout'; - default 28,800 seconds (8 hours)",
+      "Check max_allowed_packet: SHOW VARIABLES LIKE 'max_allowed_packet'; - if your query sends a larger packet, that is the cause",
+      "Check server uptime: SHOW STATUS LIKE 'Uptime'; - if it is tiny, the server restarted and dropped all connections",
+      "If the error comes from a connection pool, configure the pool to validate connections before handing them out (ping / isValid)",
+      "Raise wait_timeout and max_allowed_packet in my.cnf if your workload needs it - then restart mysqld",
+      "In application code, enable auto-reconnect or add a retry-once loop for 2006"
+    ],
+    faqs: [
+      {q: "What is the default wait_timeout in MySQL?", a: "28,800 seconds (8 hours) for interactive clients. For non-interactive connections it is also 28,800 by default in modern MySQL. Check with SHOW VARIABLES LIKE 'wait_timeout';."},
+      {q: "Why does 2006 happen only in production, not locally?", a: "Production has connection pools that hold idle connections longer than wait_timeout. Locally you open a fresh connection per query. The pool is handing out a connection the server already closed - configure pool validation."},
+      {q: "What is the difference between 2006 and 2013?", a: "2006 is 'server has gone away' - the connection was closed before the query (timeout, kill, restart). 2013 is 'lost connection during query' - the connection died while the query was running (network drop, server crash, packet too large)."},
+      {q: "How do I fix 2006 in Docker?", a: "Docker containers often restart and drop connections. Use a connection pool with validation, or increase wait_timeout. If the app and MySQL are in different containers, the network may also drop idle connections - enable TCP keepalive."},
+      {q: "Can auto-reconnect fix 2006 automatically?", a: "Yes for simple cases - mysql CLI has --reconnect, JDBC has autoReconnect=true, and most pool libraries validate connections. But auto-reconnect cannot recover a transaction that was already open - the transaction is lost. Always design for retry."}
+    ],
+    related: ['mysql-error-2002-cant-connect-localhost', 'mysql-error-1205-lock-wait-timeout'],
+    deepDive: [
+      {
+        heading: 'wait_timeout: the 8-hour default that bites production',
+        blocks: [
+          `MySQL closes idle connections after wait_timeout seconds - 28,800 by default (8 hours). A connection pool that keeps connections open overnight will hand out dead connections the next morning, and the first query fails with 2006.`,
+          `Check: SHOW VARIABLES LIKE 'wait_timeout';. Raise it: SET GLOBAL wait_timeout = 86400; (24 hours) or put wait_timeout = 86400 in my.cnf [mysqld]. Also set interactive_timeout if you use the CLI interactively.`
+        ]
+      },
+      {
+        heading: 'max_allowed_packet: the large-packet disconnect',
+        blocks: [
+          `If a single query sends more data than max_allowed_packet, mysqld disconnects immediately - the client sees 2006. Default is 64 MB in MySQL 8.0, but 4 MB in MySQL 5.6 and earlier.`,
+          `Check: SHOW VARIABLES LIKE 'max_allowed_packet';. Raise: SET GLOBAL max_allowed_packet = 268435456; (256 MB) and persist in my.cnf. For large BLOB/LOAD DATA imports, 256 MB or 1 GB is common.`
+        ]
+      },
+      {
+        heading: 'Connection pool staleness: the hidden 2006 cause',
+        blocks: [
+          `A pool opens 10 connections at startup, hands them out, gets them back. Some sit idle for hours and the server closes them. Next time the pool hands one out, the query fails with 2006 - even though a fresh connection would work.`,
+          `Fix: configure pool validation. Python (SQLAlchemy): pool_pre_ping=True. Java (HikariCP): connectionTestQuery="SELECT 1". Node (mysql2): enableKeepAlive and validation. The pool checks the connection before handing it out.`
+        ]
+      },
+      {
+        heading: 'Server restart and KILL: the other 2006 causes',
+        blocks: [
+          `If mysqld restarts (crash, upgrade, maintenance), every open connection is dropped. The next query on any of them fails with 2006. Check SHOW STATUS LIKE 'Uptime'; - if it is seconds or minutes, the server just restarted.`,
+          `A DBA can also run KILL <thread_id> or mysqladmin kill - the client sees 2006. Check the processlist and the DBA's maintenance log. For applications, the fix is always the same: retry the query on a fresh connection.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 2006", "mysql server has gone away", "mysql error 2006 hy000", "mysql 2006 fix", "mysql wait_timeout"]
+  },
+  {
+    slug: 'mysql-error-1406-data-too-long',
+    title: "Fix MySQL ERROR 1406: Data Too Long for Column",
+    exactMessage: "ERROR 1406 (22001): Data too long for column 'bio' at row 1",
+    metaTitle: "Fix MySQL ERROR 1406: Data Too Long for Column (22001)",
+    metaDescription: "Fix MySQL ERROR 1406 'Data too long for column'. Widen VARCHAR, migrate to TEXT, check character set length and truncate safely with real SQL.",
+    shortAnswer: "MySQL ERROR 1406 means the string you are inserting exceeds the column's declared length - e.g. 100 characters into VARCHAR(50). In strict mode MySQL rejects the value; in non-strict mode it silently truncates it. Fix by widening the column (VARCHAR(255) or TEXT), checking that the character set does not multiply the byte length (utf8mb4), or truncating the value at the application layer before insert.",
+    cause: "A VARCHAR(N) holds N characters - but the byte length depends on the character set. utf8mb4 can use up to 4 bytes per character, so a VARCHAR(50) column holds only 50 characters but may consume up to 200 bytes; if the row's total byte length exceeds the row size limit, MySQL may still reject or truncate. The error names the column and the row - the value in that column is longer than the declared length. Common sources: a user bio longer than the column, a CSV field with an embedded newline, a URL or JSON string longer than expected, or a character set mismatch that turns 1 character into 4 bytes.",
+    badCode: `-- Wrong 1: 100-character string into VARCHAR(50)
+INSERT INTO users (bio) VALUES ('<100-character string>');
+-- ERROR 1406 (22001): Data too long for column 'bio' at row 1
+
+-- Wrong 2: CSV field with embedded newline exceeds column
+LOAD DATA INFILE 'users.csv' INTO TABLE users;
+-- a bio field contains a newline -> longer than VARCHAR(255)
+-- ERROR 1406: Data too long for column 'bio' at row 1
+
+-- Wrong 3: utf8mb4 4-byte emoji into VARCHAR(50)
+-- 50 emoji = 200 bytes; if the column is VARCHAR(50) and the row
+-- has other columns, the total row size may exceed the limit
+INSERT INTO posts (content) VALUES ('<50 emoji>');
+
+-- Wrong 4: non-strict mode silently truncates
+-- SET SESSION sql_mode = '';
+-- INSERT INTO users (bio) VALUES ('<100 chars>');  -- succeeds with truncation
+-- the data is silently cut - no error!`,
+    goodCode: `-- Fix 1: widen the column
+ALTER TABLE users MODIFY bio VARCHAR(255);
+-- or TEXT if you need up to 65,535 bytes
+
+-- Fix 2: use TEXT for long free-form fields
+ALTER TABLE users MODIFY bio TEXT;         -- 65,535 bytes
+-- MEDIUMTEXT: 16 MB, LONGTEXT: 4 GB
+
+-- Fix 3: truncate in the application before insert
+-- Python: bio = bio[:50]
+-- JS: bio = bio.slice(0, 50)
+-- SQL: INSERT INTO users (bio) VALUES (LEFT('...', 50));
+
+-- Fix 4: check the character set and byte length
+SHOW FULL COLUMNS FROM users LIKE 'bio';
+-- look at Type and Collation - utf8mb4 uses up to 4 bytes/char
+
+-- Fix 5: for CSV, strip or replace newlines in the field
+-- LOAD DATA ... FIELDS TERMINATED BY ',' LINES TERMINATED BY '\\n'
+-- use OPTIONALLY ENCLOSED BY '"' and handle embedded newlines
+-- with a preprocessing step
+
+-- Verify the current length before insert
+SELECT CHAR_LENGTH('...'), LENGTH('...');  -- chars vs bytes`,
+    steps: [
+      "Read the error - it names the column and the row; check the value's length",
+      "Check the column type: SHOW FULL COLUMNS FROM users LIKE 'bio'; - VARCHAR(50)? TEXT?",
+      "Compare the value's character length (CHAR_LENGTH) with the column's declared length",
+      "If the data is real and needs more room, widen the column: ALTER TABLE t MODIFY bio VARCHAR(255) or TEXT",
+      "If the value should be shorter, truncate at the application layer: bio[:50] in Python, slice(0,50) in JS",
+      "Check the character set - utf8mb4 uses up to 4 bytes per character; a VARCHAR(50) with 50 emoji is 200 bytes"
+    ],
+    faqs: [
+      {q: "What is the difference between VARCHAR and TEXT?", a: "VARCHAR(N) stores up to N characters inline with the row; TEXT stores a pointer to an off-row buffer and holds up to 65,535 bytes. Use VARCHAR for short strings with a known max, TEXT for long free-form fields like bios or descriptions."},
+      {q: "Why does utf8mb4 cause 1406 on short columns?", a: "utf8mb4 uses up to 4 bytes per character. A VARCHAR(50) holds 50 characters but up to 200 bytes. If the row's total byte length exceeds MySQL's row size limit (~65,535 bytes for the row), a long multi-byte value can still fail - widen the column or use TEXT."},
+      {q: "Does non-strict mode fix 1406?", a: "It hides it - non-strict mode silently truncates the value and inserts the shortened string. That is data loss. Keep strict mode on and fix the column or truncate explicitly in the application."},
+      {q: "How do I truncate a string in SQL before insert?", a: "Use LEFT(): INSERT INTO users (bio) VALUES (LEFT('long string', 50));. Or do it in the application: bio[:50] in Python, bio.slice(0, 50) in JS. Explicit truncation is safer than silent truncation."},
+      {q: "Why does my CSV import fail with 1406?", a: "A field contains an embedded newline, a comma inside quotes, or a longer value than the column allows. Use OPTIONALLY ENCLOSED BY '\"' in LOAD DATA to handle embedded delimiters, and preprocess to truncate or reject overlong fields."}
+    ],
+    related: ['mysql-error-1366-incorrect-integer-value', 'mysql-error-1292-incorrect-datetime-value'],
+    deepDive: [
+      {
+        heading: 'VARCHAR(N): N characters, not N bytes',
+        blocks: [
+          `VARCHAR(50) holds 50 characters - but the byte length depends on the character set. With utf8mb4, each character can use 1-4 bytes. 50 emoji = 50 characters but 200 bytes.`,
+          `Check both: SELECT CHAR_LENGTH(value), LENGTH(value); - CHAR_LENGTH counts characters, LENGTH counts bytes. Compare with the column's declared length in SHOW FULL COLUMNS.`
+        ]
+      },
+      {
+        heading: 'VARCHAR vs TEXT: when to widen vs migrate',
+        blocks: [
+          `If the maximum length is known and short (names, emails, URLs), widen VARCHAR: ALTER TABLE t MODIFY col VARCHAR(255). If the field is free-form and unbounded (bios, descriptions, comments), migrate to TEXT.`,
+          `TEXT holds 65,535 bytes, MEDIUMTEXT 16 MB, LONGTEXT 4 GB. The trade-off: TEXT columns are stored off-row, so a full table scan reads more data. Use TEXT only for fields that genuinely need it.`
+        ]
+      },
+      {
+        heading: 'Strict mode: truncation vs rejection',
+        blocks: [
+          `In strict mode (default since 5.7), 1406 fails the INSERT - the row is rejected. In non-strict mode, MySQL truncates the value to the column length and inserts it, with only a warning.`,
+          `Truncation is data loss - the user's bio is silently cut. Keep strict mode on and handle overlong values at the application layer: truncate explicitly, reject with a validation error, or widen the column.`
+        ]
+      },
+      {
+        heading: 'CSV imports: embedded newlines and delimiters',
+        blocks: [
+          `A CSV field with an embedded newline (a multi-line bio) can span multiple LOAD DATA "lines" - the parser splits it incorrectly and the field appears longer than it is. Use OPTIONALLY ENCLOSED BY '"' so MySQL treats quoted fields as one value.`,
+          `For fields that are genuinely too long, preprocess the CSV: truncate or reject rows where the field length exceeds the column. A validation pass before LOAD DATA saves a failed import.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1406", "data too long for column", "mysql error 1406 22001", "mysql varchar too long", "mysql 1406 fix"]
+  },
+  {
+    slug: 'postgresql-error-23503-foreign-key-violation',
+    title: "Fix PostgreSQL ERROR 23503: Foreign Key Violation",
+    exactMessage: "ERROR: insert or update on table \"orders\" violates foreign key constraint \"fk_user\"\nDETAIL: Key (user_id)=(999) is not present in table \"users\".",
+    metaTitle: "Fix PostgreSQL 23503: Foreign Key Violation",
+    metaDescription: "Fix PostgreSQL ERROR 23503 foreign key violation. Find missing parent rows, cross-session visibility issues and fix insert order with real SQL and DETAIL line.",
+    shortAnswer: "PostgreSQL ERROR 23503 means you are inserting or updating a row in a child table whose foreign key value does not exist in the parent table. The DETAIL line names the exact conflicting value and parent table - read it first. Fix by inserting the parent row first, committing the parent transaction before the child insert, or checking that both tables are in the same database and schema.",
+    cause: "PostgreSQL enforces foreign key constraints at write time. When you insert orders.user_id = 999 and users has no row with id 999, it raises 23503. Unlike MySQL's 1452, PostgreSQL always includes a DETAIL line: 'Key (user_id)=(999) is not present in table users' - that is your pinpoint. Common causes: the parent row was never inserted, the parent was inserted in a different uncommitted transaction (invisible to your session), the parent exists in a different database or schema, or bulk import put child rows before parents. There is also a subtle case: creating a foreign key on existing data that has orphans fails with 23503 even before any insert.",
+    badCode: `-- Wrong 1: parent row does not exist
+INSERT INTO orders (user_id, total) VALUES (999, 50.00);
+-- ERROR: insert or update on table "orders" violates foreign key constraint "fk_user"
+-- DETAIL: Key (user_id)=(999) is not present in table "users".
+
+-- Wrong 2: parent in another uncommitted transaction
+-- Session A: BEGIN; INSERT INTO users (id) VALUES (999);  (not committed)
+-- Session B: INSERT INTO orders (user_id, total) VALUES (999, 50.00);
+-- ERROR 23503 - Session B cannot see A's uncommitted row
+
+-- Wrong 3: parent exists in another database/schema
+-- users.999 exists in database 'dev', but orders is in 'prod'
+-- INSERT INTO prod.orders (user_id) VALUES (999);
+-- ERROR 23503 in prod
+
+-- Wrong 4: creating FK on existing orphaned data
+ALTER TABLE orders ADD CONSTRAINT fk_user
+  FOREIGN KEY (user_id) REFERENCES users (id);
+-- ERROR 23503 if any orders.user_id has no matching users.id`,
+    goodCode: `-- Fix 1: insert the parent first (same session, committed)
+INSERT INTO users (id, email) VALUES (999, 'new@x.com');
+INSERT INTO orders (user_id, total) VALUES (999, 50.00);
+
+-- Fix 2: commit the parent transaction before the child insert
+-- Session A: BEGIN; INSERT INTO users (id) VALUES (999); COMMIT;
+-- Session B: INSERT INTO orders (user_id, total) VALUES (999, 50.00);
+
+-- Fix 3: pick an existing parent id
+SELECT id FROM users LIMIT 1;
+INSERT INTO orders (user_id, total) VALUES (1, 50.00);
+
+-- Fix 4: find orphan rows before adding an FK
+SELECT o.* FROM orders o
+LEFT JOIN users u ON u.id = o.user_id
+WHERE u.id IS NULL;
+
+-- Fix 5: delete or re-parent orphans, then add the FK
+DELETE FROM orders WHERE user_id NOT IN (SELECT id FROM users);
+ALTER TABLE orders ADD CONSTRAINT fk_user
+  FOREIGN KEY (user_id) REFERENCES users (id);
+
+-- Diagnostic: use the DETAIL line - it names the exact value and table
+-- Also: SELECT * FROM users WHERE id = 999; to confirm existence`,
+    steps: [
+      "Read the DETAIL line - it names the exact value (999) and the parent table (users) that is missing",
+      "Verify: SELECT * FROM users WHERE id = 999; - if 0 rows, the parent is missing",
+      "If the parent exists in another session, check that the transaction is committed - uncommitted rows are invisible",
+      "Insert the parent first (same session), commit, then insert the child",
+      "For bulk imports, use parent-first ordering; or disable triggers briefly and verify orphans with LEFT JOIN",
+      "For adding an FK to existing tables, first clean orphans: DELETE from child where NOT EXISTS in parent"
+    ],
+    faqs: [
+      {q: "What does the DETAIL line in 23503 mean?", a: "It names the exact conflicting value and the parent table that does not contain it: 'Key (user_id)=(999) is not present in table users'. That tells you which parent row to insert or which child value to correct - no separate diagnostic needed."},
+      {q: "Why does 23503 fire even though the parent exists?", a: "The parent may exist in a different session's uncommitted transaction (invisible to yours), in a different database or schema, or under a different case/whitespace in a VARCHAR key. Check the same connection and the same database."},
+      {q: "How is PostgreSQL 23503 different from MySQL 1452?", a: "Both are foreign key insert-time failures. MySQL 1452 gives a long message naming the constraint; PostgreSQL 23503 adds a DETAIL line with the exact value. The fix is the same: insert the parent first, commit, then the child."},
+      {q: "Why does adding a foreign key to existing tables fail with 23503?", a: "The existing data has orphan rows - child values with no matching parent. PostgreSQL validates existing rows when you add the constraint. Clean orphans first with a LEFT JOIN, then add the FK."},
+      {q: "How do I import CSV with foreign keys safely?", a: "Import parents before children. If the order is fixed, load into staging tables with no FKs, then INSERT INTO real tables in parent-first order. Or disable foreign key triggers temporarily: SET session_replication_role = replica; - then re-enable and verify."}
+    ],
+    related: ['postgresql-duplicate-key-unique-constraint', 'postgresql-column-does-not-exist'],
+    deepDive: [
+      {
+        heading: 'The DETAIL line: PostgreSQL gives you the answer',
+        blocks: [
+          `Unlike MySQL, PostgreSQL 23503 always includes a DETAIL line: "Key (user_id)=(999) is not present in table users". That names the exact column, value, and parent table. No need to run SHOW ENGINE INNODB STATUS or any diagnostic command.`,
+          `Read the DETAIL first. Then verify: SELECT * FROM users WHERE id = 999;. If 0 rows, insert the parent. If 1 row, the parent exists - then the problem is cross-session visibility or a different database.`
+        ]
+      },
+      {
+        heading: 'Cross-session visibility: the uncommitted parent',
+        blocks: [
+          `PostgreSQL uses MVCC - each session sees only committed data. If session A inserts the parent but has not committed, session B's foreign key check cannot see that row and raises 23503. This is a common surprise when the parent insert and child insert are in different connections.`,
+          `Fix: commit the parent transaction before the child insert, or do both in the same transaction on the same connection. If using an ORM, make sure parent and child writes are in the same unit of work.`
+        ]
+      },
+      {
+        heading: 'Adding a foreign key to existing tables: orphan cleanup',
+        blocks: [
+          `ALTER TABLE orders ADD CONSTRAINT fk_user FOREIGN KEY (user_id) REFERENCES users(id) validates every existing row. If any orders.user_id has no matching users.id, it fails with 23503 - even before you insert anything new.`,
+          `Find orphans with LEFT JOIN: SELECT o.* FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE u.id IS NULL;. Delete or re-parent them, then add the constraint. For large tables, do the cleanup in batches.`
+        ]
+      },
+      {
+        heading: 'Bulk import and session_replication_role',
+        blocks: [
+          `For CSV imports where parent/child order cannot be controlled, PostgreSQL offers a session-level bypass: SET session_replication_role = replica; disables FK triggers for the session. Load everything, then verify orphans and set it back to origin.`,
+          `This is powerful but dangerous - it allows orphan rows. Always follow with a LEFT JOIN orphan check before setting session_replication_role back to origin. Prefer parent-first ordering when possible.`
+        ]
+      }
+    ],
+    searchKeywords: ["postgresql error 23503", "foreign key violation postgres", "postgres 23503", "postgresql foreign key constraint", "postgres insert violates foreign key"]
   }
 
 ];

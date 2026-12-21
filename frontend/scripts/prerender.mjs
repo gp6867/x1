@@ -147,6 +147,11 @@ const ROUTE_MAP = {
   '/sql-errors/mysql-error-1205-lock-wait-timeout': '/sql-errors/mysql-error-1205-lock-wait-timeout',
   '/sql-errors/postgresql-error-22p02-invalid-input-syntax': '/sql-errors/postgresql-error-22p02-invalid-input-syntax',
   '/sql-errors/mysql-error-1136-column-count-mismatch': '/sql-errors/mysql-error-1136-column-count-mismatch',
+  '/sql-errors/mysql-error-1264-out-of-range-value': '/sql-errors/mysql-error-1264-out-of-range-value',
+  '/sql-errors/mysql-error-1213-deadlock-found': '/sql-errors/mysql-error-1213-deadlock-found',
+  '/sql-errors/mysql-error-2006-server-has-gone-away': '/sql-errors/mysql-error-2006-server-has-gone-away',
+  '/sql-errors/mysql-error-1406-data-too-long': '/sql-errors/mysql-error-1406-data-too-long',
+  '/sql-errors/postgresql-error-23503-foreign-key-violation': '/sql-errors/postgresql-error-23503-foreign-key-violation',
 };
 
 const PORT = 4173;
