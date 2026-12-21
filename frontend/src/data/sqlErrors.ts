@@ -860,5 +860,460 @@ WHERE table_schema = 'mydb' AND table_name = 'users';
     ],
     related: ['mysql-error-1049-unknown-database', 'mysql-error-1054-unknown-column'],
     searchKeywords: ["mysql error 1146", "table doesn't exist mysql", "mysql error 1146 42s02", "mysql table not found", "mysql table does not exist fix"]
+  },
+  {
+    slug: 'mysql-error-1064-sql-syntax',
+    title: "Fix MySQL ERROR 1064: SQL Syntax Error (42000)",
+    exactMessage: "ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'FORM users' at line 1",
+    metaTitle: "Fix MySQL ERROR 1064: SQL Syntax Error (42000)",
+    metaDescription: "Fix MySQL ERROR 1064 (42000) SQL syntax error. Find the exact typo from the 'near X' pointer and fix reserved words, quotes and missing commas with real queries.",
+    shortAnswer: "MySQL ERROR 1064 means the SQL parser could not understand part of your query. The message names the exact position: 'near X' is the token where parsing broke. Look at the token BEFORE X - it is almost always a typo (FORM instead of FROM), a reserved word used as an identifier (order, group), a missing comma, or an unclosed quote.",
+    cause: "MySQL parses your query before executing. When it hits a token it cannot place in the grammar, it stops and reports ERROR 1064. The 'near X' pointer shows the token where the parser was confused - not necessarily the token that is wrong. For example, a missing comma before X makes X look like the problem, but the fix is the comma. The 'at line N' part tells you the line in multi-line queries.",
+    badCode: `-- Wrong 1: typo (FORM instead of FROM)
+SELECT * FORM users;
+
+-- Wrong 2: reserved word as identifier without backticks
+SELECT * FROM order WHERE id = 1;
+
+-- Wrong 3: missing comma in SELECT list
+SELECT id name FROM users;
+
+-- Wrong 4: unclosed quote
+SELECT * FROM users WHERE name = 'samrat;
+
+-- Wrong 5: wrong quote type
+SELECT * FROM users WHERE id = "1";  -- double quotes mean identifier, not string`,
+    goodCode: `-- Fix 1: correct the keyword
+SELECT * FROM users;
+
+-- Fix 2: quote reserved words with backticks
+SELECT * FROM \`order\` WHERE id = 1;
+
+-- Fix 3: add the comma
+SELECT id, name FROM users;
+
+-- Fix 4: close the quote
+SELECT * FROM users WHERE name = 'samrat';
+
+-- Fix 5: use single quotes for strings
+SELECT * FROM users WHERE id = '1';
+SELECT * FROM \`users\` WHERE id = '1';`,
+    steps: [
+      "Read the 'near X at line N' part - X is the token where the parser stopped",
+      "Look at the token BEFORE X - a missing comma, unclosed paren, or unclosed quote is usually the real fix",
+      "Check for typos in SQL keywords (FORM, SELET, WHER, GRUOP, ORDER BY misspelled)",
+      "If the identifier is a reserved word (order, group, table, user, key, range), wrap it in backticks: \\`order\\`",
+      "Verify string quotes are balanced - a missing ' turns the rest of the query into one string",
+      "Use prepared statements for user-supplied values to avoid quote issues entirely"
+    ],
+    faqs: [
+      {q: "What does 'near X' mean in ERROR 1064?", a: "X is the token where the parser got confused. The actual mistake is often the token just before X - a missing comma, unclosed paren, or unclosed quote."},
+      {q: "How do I fix a reserved word used as a table or column name?", a: "Wrap it in backticks: SELECT * FROM \\`order\\`; or rename it (orders, order_items). MySQL reserves ORDER, GROUP, TABLE, USER, KEY, INDEX, RANGE, and about 200 more."},
+      {q: "Why does the error point to a token that looks fine?", a: "ERROR 1064 points to the position where the grammar broke, not necessarily the wrong token. If you see 'near FROM' and the FROM looks right, check the SELECT list before FROM - a missing comma causes it."},
+      {q: "Does ERROR 1064 have different codes for different syntax problems?", a: "No - 1064 is a catch-all for any parse error. The 'near X' pointer is your only clue. Some specific issues get their own codes (1054 unknown column, 1146 table not exist)."},
+      {q: "I get 1064 only in production, not locally. Why?", a: "Different MySQL versions or sql_mode settings. A query that parses on MySQL 5.7 may fail on 8.0 if it uses a newly reserved word. Run SELECT @@version; SELECT @@sql_mode; on both and compare."}
+    ],
+    related: ['mysql-error-1054-unknown-column', 'postgresql-column-does-not-exist'],
+    deepDive: [
+      {
+        heading: 'Reading the 1064 pointer like a pro',
+        blocks: [
+          `The message "near 'X' at line N" gives you two coordinates: the exact token (X) and the line (N). If N is 1 on a single-line query, X is your only clue. If N > 1, jump to line N of your query first - the mistake may be on that line or the one before it.`,
+          `Try this: copy the query, put the caret (^) under the X position, then count backwards - a missing comma, an unclosed parenthesis, or an unclosed single quote usually appears within 10 characters of the pointer.`
+        ]
+      },
+      {
+        heading: 'Reserved words that cause 1064 most often',
+        blocks: [
+          `ORDER, GROUP, TABLE, USER, KEY, INDEX, RANGE, ROWS, LEAD, LAG, CUME_DIST, PERCENT_RANK are reserved in MySQL 8.0 and 5.7. Using them as column or table names without backticks triggers 1064 immediately.`,
+          `The full list is ~250 words - check with \`SELECT word FROM information_schema.keywords WHERE reserved = 1;\` or the MySQL manual. Wrap any of them in backticks: \\`order\\`, \\`group\\`.`
+        ]
+      },
+      {
+        heading: 'Quote handling: single, double, backtick',
+        blocks: [
+          `Single quotes (') - string literals: WHERE name = 'samrat'. Double quotes (") - identifier quoting in ANSI mode, but MySQL default treats them as strings; use backticks for identifiers instead. Backticks (\\`) - identifiers: SELECT * FROM \\`order\\`.`,
+          `If you set ANSI_QUOTES in sql_mode, double quotes become identifier quoting - a query like WHERE name = "samrat" then fails because "samrat" is treated as a column name. Check your sql_mode.`
+        ]
+      },
+      {
+        heading: 'Prepared statements prevent 1064 from user input',
+        blocks: [
+          `When a user input is pasted directly into SQL, an apostrophe breaks the query: \`WHERE name = 'O'Brien'\` becomes a 1064 because the second ' closes the string. Also a classic SQL injection vector.`,
+          `Use prepared statements: MySQL 8.0 with \`PREPARE stmt FROM 'SELECT * FROM users WHERE name = ?';\` and \`EXECUTE stmt USING @name;\`. Every language driver (JDBC, PyMySQL, mysql2, PDO) has parameterized queries - always use them for user input.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1064", "mysql syntax error 42000", "you have an error in your sql syntax", "mysql 1064 fix", "mysql near from syntax error"]
+  },
+  {
+    slug: 'mysql-error-2002-cant-connect-localhost',
+    title: "Fix MySQL ERROR 2002: Can't Connect to Local Server",
+    exactMessage: "ERROR 2002 (HY000): Can't connect to local MySQL server through socket '/var/run/mysqld/mysqld.sock' (2)",
+    metaTitle: "Fix MySQL ERROR 2002: Can't Connect to Local Server",
+    metaDescription: "Fix MySQL ERROR 2002 (HY000) 'Can't connect to local MySQL server'. Check server status, socket path, port and Docker networking with real commands.",
+    shortAnswer: "MySQL ERROR 2002 means the client could not reach the server on the local Unix socket (or TCP port). The most common cause is that mysqld is not running - check with systemctl status mysql. If it is running, the socket path in your client config does not match the one mysqld actually created, or you are inside Docker where mysqld runs in another container.",
+    cause: "When you run mysql -u root -p without -h, the client uses the Unix socket path compiled into it (usually /var/run/mysqld/mysqld.sock on Linux or /tmp/mysql.sock on macOS). ERROR 2002 means nothing listens there. Causes: mysqld not started, service crashed, socket path configured differently in my.cnf (custom datadir), or Docker where you must use TCP. The message shows the exact socket path the client tried - that is your first clue.",
+    badCode: `-- Wrong 1: mysqld is not running
+$ mysql -u root -p
+ERROR 2002 (HY000): Can't connect to local MySQL server through socket
+  '/var/run/mysqld/mysqld.sock' (2)
+
+-- Wrong 2: socket path mismatch (custom my.cnf)
+$ mysql -u root -p
+-- my.cnf has socket=/tmp/mysql.sock but client defaults to /var/run/mysqld/mysqld.sock
+
+-- Wrong 3: connecting from host while MySQL is in Docker
+$ mysql -u root -p
+-- ERROR 2002 - the client tries the local socket, not the container
+
+-- Wrong 4: mysqld crashed (check the error log)
+$ sudo tail /var/log/mysql/error.log`,
+    goodCode: `-- Fix 1: start mysqld
+$ sudo systemctl start mysql
+$ sudo systemctl status mysql
+
+-- Fix 2: find the actual socket path
+$ sudo find / -type s -name "mysqld.sock" 2>/dev/null
+$ mysql --socket=/path/to/mysqld.sock -u root -p
+
+-- Fix 3: for Docker, connect via TCP
+$ mysql -h 127.0.0.1 -P 3306 -u root -p
+
+-- Fix 4: check what port mysqld is listening on
+$ sudo ss -tlnp | grep mysqld
+
+-- Fix 5: verify the server error log for crash reasons
+$ sudo tail -50 /var/log/mysql/error.log`,
+    steps: [
+      "Check server status: sudo systemctl status mysql (or mariadb on RHEL)",
+      "If not running, start it: sudo systemctl start mysql - then check status again",
+      "Find the actual socket: sudo find / -type s -name 'mysqld.sock' 2>/dev/null",
+      "Connect using the right socket: mysql --socket=/actual/path -u root -p",
+      "If inside Docker, use TCP: mysql -h 127.0.0.1 -P 3306 -u root -p (not socket)",
+      "Check mysqld error log for crash reasons: sudo tail /var/log/mysql/error.log"
+    ],
+    faqs: [
+      {q: "What is a Unix socket and why does MySQL use it?", a: "A Unix domain socket is a file-based IPC endpoint - faster than TCP for local connections. MySQL creates /var/run/mysqld/mysqld.sock by default. When you run mysql without -h, it uses the socket; with -h 127.0.0.1 it uses TCP."},
+      {q: "How do I know if mysqld is running?", a: "Run sudo systemctl status mysql. Active (running) means it is up. If inactive, start it: sudo systemctl start mysql. Check error log at /var/log/mysql/error.log for crashes."},
+      {q: "I am in Docker and my app cannot connect. What now?", a: "MySQL in one container, app in another. Use the service name as host: mysql -h mysql-service -P 3306. Or use the host machine IP: mysql -h host.docker.internal. Never use localhost inside a container - it refers to the container itself."},
+      {q: "What is the difference between ERROR 2002 and 2003?", a: "2002 is the local socket (Unix file) failed. 2003 is the TCP connection failed (host/port unreachable). Both mean the client could not reach mysqld but via different transport."},
+      {q: "How do I change the default socket path?", a: "Edit /etc/mysql/mysql.conf.d/mysqld.cnf on the server: [mysqld] socket=/custom/path/mysqld.sock. Restart mysqld. Then clients use mysql --socket=/custom/path/mysqld.sock. Or set socket= in your client config file."}
+    ],
+    related: ['mysql-error-1045-access-denied', 'mysql-error-1049-unknown-database'],
+    deepDive: [
+      {
+        heading: 'Confirming whether mysqld is actually running',
+        blocks: [
+          `On systemd systems: \`sudo systemctl status mysql\` (Ubuntu/Debian) or \`sudo systemctl status mysqld\` (RHEL/CentOS). Active (running) means the daemon is up. Look for "Active: active (running)" and "since <timestamp>".`,
+          `Check for multiple instances: \`ps aux | grep mysqld\`. If you see no process, the server is down. If you see one but the client fails, they may use different configs (different socket paths).`
+        ]
+      },
+      {
+        heading: 'Finding the actual socket path',
+        blocks: [
+          `The error message shows the socket the client TRIED - not the one mysqld created. Run \`sudo find / -type s -name "*.sock" 2>/dev/null | grep mysql\` to find the actual one. Common paths: /var/run/mysqld/mysqld.sock (Ubuntu), /var/lib/mysql/mysql.sock (some custom installs), /tmp/mysql.sock (macOS Homebrew).`,
+          `Also check the server config: \`grep -r socket /etc/mysql/\`. Whichever path appears, connect with \`mysql --socket=<path> -u root -p\`.`
+        ]
+      },
+      {
+        heading: 'Docker networking: never use localhost from another container',
+        blocks: [
+          `Inside a Docker container, localhost means the container itself - not the host. If MySQL is in one container and your app in another, use the service name: \`mysql -h mysql-db -P 3306 -u root -p\`. Compose sets up DNS automatically.`,
+          `If MySQL is on the host and the app is in a container, use \`host.docker.internal\` (Docker Desktop, macOS/Windows) or the docker bridge IP (Linux: \`hostname -I\` on the host).`
+        ]
+      },
+      {
+        heading: 'Crash reasons: read the mysqld error log',
+        blocks: [
+          `If mysqld keeps stopping, the reason is in the error log: /var/log/mysql/error.log (Ubuntu) or /var/log/mysqld.log (RHEL). Common crash causes: out-of-memory (killed by kernel), corrupted InnoDB redo log, missing datadir permissions.`,
+          `Run \`sudo tail -100 /var/log/mysql/error.log | grep -i error\` and look for the last error before the crash. Restart with \`sudo systemctl restart mysql\` - if it fails immediately, the log will show why.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 2002", "can't connect to local mysql server", "mysql error 2002 hy000", "mysql socket error", "mysql can't connect through socket"]
+  },
+  {
+    slug: 'mysql-error-1048-column-cannot-be-null',
+    title: "Fix MySQL ERROR 1048: Column Cannot Be Null",
+    exactMessage: "ERROR 1048 (23000): Column 'email' cannot be null",
+    metaTitle: "Fix MySQL ERROR 1048: Column Cannot Be Null (23000)",
+    metaDescription: "Fix MySQL ERROR 1048 (23000) column cannot be null. Find the NOT NULL column, add a value, use a DEFAULT, or check ORM null handling with real queries.",
+    shortAnswer: "MySQL ERROR 1048 means you tried to insert or update a column to NULL, but that column has a NOT NULL constraint. Fix by providing a value in the INSERT/UPDATE, setting a DEFAULT in the schema, or checking your ORM is not sending null for an unset field. Never relax NOT NULL without understanding the data.",
+    cause: "MySQL enforces NOT NULL at write time. When the INSERT omits a NOT NULL column without a DEFAULT, or the UPDATE explicitly sets it to NULL, MySQL raises 1048 (in strict mode - default in 5.7+). In non-strict mode it silently uses an implicit default (empty string for strings, 0 for numbers) - you rarely want that. The message names the exact column that violated the constraint.",
+    badCode: `-- Wrong 1: omitting NOT NULL column (no default)
+CREATE TABLE users (id INT PRIMARY KEY, email VARCHAR(255) NOT NULL);
+INSERT INTO users (id) VALUES (1);
+-- ERROR 1048 (23000): Column 'email' cannot be null
+
+-- Wrong 2: explicit NULL in INSERT
+INSERT INTO users (id, email) VALUES (1, NULL);
+
+-- Wrong 3: UPDATE to NULL
+UPDATE users SET email = NULL WHERE id = 1;
+
+-- Wrong 4: ORM sends null for unset field
+-- user = User.objects.create(name='samrat')  # email defaults to null`,
+    goodCode: `-- Fix 1: provide a value
+INSERT INTO users (id, email) VALUES (1, 'a@x.com');
+
+-- Fix 2: add DEFAULT to schema
+ALTER TABLE users MODIFY email VARCHAR(255) NOT NULL DEFAULT '';
+INSERT INTO users (id) VALUES (1);  -- uses default ''
+
+-- Fix 3: exclude column from UPDATE
+UPDATE users SET name = 'samrat' WHERE id = 1;
+
+-- Fix 4: for ORM, set explicit default in model
+-- Prisma: email String @default("")
+-- Django: email = models.CharField(max_length=255, default='')
+-- Laravel: $table->string('email')->default('');
+
+-- Verify NOT NULL columns and defaults:
+SHOW CREATE TABLE users;`,
+    steps: [
+      "Read the error - it names the exact column that cannot be null",
+      "Run SHOW CREATE TABLE users to see which columns are NOT NULL and their DEFAULT",
+      "Add a value to your INSERT: INSERT INTO users (id, email) VALUES (1, 'a@x.com')",
+      "If you want a default: ALTER TABLE users MODIFY email VARCHAR(255) NOT NULL DEFAULT ''",
+      "Check your ORM - ensure it sends a default for unset fields, not null",
+      "Never disable strict mode to hide the error - it will silently corrupt data with empty strings"
+    ],
+    faqs: [
+      {q: "What is the difference between NOT NULL and DEFAULT?", a: "NOT NULL forbids NULL values. DEFAULT supplies a value when the column is omitted. Together they mean: you must provide a value OR the default is used. Without a default, NOT NULL forces you to always pass a value."},
+      {q: "Why does it work in dev but fail in prod?", a: "Dev may run non-strict mode (or SQLite) where NULL is inserted as empty string silently. Prod runs MySQL 5.7+ in strict mode where 1048 fires. Check SELECT @@sql_mode; on both environments."},
+      {q: "How do I fix 1048 in Django, Prisma, or Laravel?", a: "Django: add default='' to the model field or pass email='' when creating. Prisma: @default(\\"\\") in schema. Laravel: ->default('') in migration. All three: prefer setting a sensible default over disabling NOT NULL."},
+      {q: "Should I remove the NOT NULL constraint to fix this?", a: "No - NOT NULL protects data integrity. Removing it means future bugs silently insert nulls into columns that should never be null. Add a DEFAULT instead, or fix the code to always supply a value."},
+      {q: "What is MySQL strict mode?", a: "Strict mode turns implicit data conversions (NULL to empty string, string to 0) into errors. It is on by default in MySQL 5.7+ (STRICT_TRANS_TABLES). Keep it on - disabling it hides real bugs."}
+    ],
+    related: ['mysql-error-1062-duplicate-entry', 'mysql-error-1452-foreign-key-constraint'],
+    deepDive: [
+      {
+        heading: 'Finding which columns are NOT NULL and their defaults',
+        blocks: [
+          `Run \`SHOW CREATE TABLE users;\` - the CREATE TABLE output marks every NOT NULL column and shows any DEFAULT. Example: \`email varchar(255) NOT NULL DEFAULT ''\` means email is required but defaults to empty string when omitted.`,
+          `For a quick list: \`SELECT column_name, is_nullable, column_default FROM information_schema.columns WHERE table_name = 'users';\`. This shows every column's nullable status and default side by side.`
+        ]
+      },
+      {
+        heading: 'Strict mode vs non-strict mode: why silent corruption happens',
+        blocks: [
+          `In non-strict mode (STRICT_TRANS_TABLES disabled), MySQL silently converts NULL to empty string for a NOT NULL VARCHAR column - the INSERT succeeds with data you did not intend. This masks bugs.`,
+          `Check your mode: \`SELECT @@sql_mode;\`. Modern MySQL 5.7+ enables STRICT_TRANS_TABLES by default. If you see it missing on some server, that server is silently corrupting data. Never re-enable non-strict mode just to make 1048 go away.`
+        ]
+      },
+      {
+        heading: 'ORM behavior: Django, Prisma, Laravel',
+        blocks: [
+          `Django: \`User.objects.create(name='samrat')\` inserts NULL for email if email has no default. Fix: add \`default=''\` to the model field or always pass email. Prisma: required fields at the schema level must be provided - use \`@default(\\"\\")\` if optional.`,
+          `Laravel: \`User::create(['name' => 'samrat'])\` inserts NULL for email if the migration has \`->nullable(false)\` and no default. Fix: add \`->default('')\` to the migration. All three ORMs let NULL through if the DB allows it - the fix is at the model/schema level.`
+        ]
+      },
+      {
+        heading: 'Migration strategy: adding NOT NULL to existing tables',
+        blocks: [
+          `Adding NOT NULL to a column that already has NULL rows fails with a different error (1138 or 1264 depending on mode). First backfill: \`UPDATE users SET email = 'unknown@example.com' WHERE email IS NULL;\`, then \`ALTER TABLE users MODIFY email VARCHAR(255) NOT NULL;\`.`,
+          `For large tables, do it in a migration script with explicit backfill - never rely on strict mode to catch historical nulls. Lock the table only for the final ALTER, not the backfill.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1048", "column cannot be null mysql", "mysql error 1048 23000", "mysql not null constraint", "mysql column cannot be null fix"]
+  },
+  {
+    slug: 'postgresql-password-authentication-failed',
+    title: "Fix PostgreSQL: password authentication failed for user",
+    exactMessage: "FATAL: password authentication failed for user \"postgres\"",
+    metaTitle: "Fix PostgreSQL: password authentication failed (28P01)",
+    metaDescription: "Fix PostgreSQL 'password authentication failed for user' (28P01). Check pg_hba.conf, SCRAM-SHA-256, docker env and ALTER USER with real commands.",
+    shortAnswer: "PostgreSQL 'password authentication failed' (SQLSTATE 28P01) means the password you sent did not match the one in pg_authid. Causes: wrong password, pg_hba.conf uses a different auth method (peer/trust/md5/scram-sha-256) than your client sends, or the user does not exist. The server does NOT tell you which - check pg_hba.conf and your connection string.",
+    cause: "PostgreSQL checks authentication in two stages: pg_hba.conf decides the auth method (trust, reject, md5, scram-sha-256, peer, ident) based on user, database, and client IP; then the method verifies the password. If the method is peer and you connect from a local shell user different from the DB user, it fails. If the method is scram-sha-256 and the client (older JDBC driver, old libpq) sends md5, it fails. Docker containers created before PG 14 default to md5; newer ones default to scram-sha-256.",
+    badCode: `-- Wrong 1: wrong password
+$ psql -U postgres
+Password for user postgres:
+psql: error: FATAL: password authentication failed for user "postgres"
+
+-- Wrong 2: pg_hba.conf mismatch - peer auth used but user connects via TCP
+$ psql -h 127.0.0.1 -U postgres
+-- FATAL: no pg_hba.conf entry for host "127.0.0.1" or password authentication failed
+
+-- Wrong 3: docker container pre-PG14 with scram default but old client
+$ docker run postgres:13
+-- pg_hba has scram-sha-256, JDBC driver sends md5 -> auth fails
+
+-- Wrong 4: user does not exist
+$ psql -U samrat
+-- FATAL: password authentication failed for user "samrat"`,
+    goodCode: `-- Fix 1: reset the password as the postgres superuser
+$ sudo -u postgres psql
+ALTER USER postgres WITH PASSWORD 'new_pw';
+
+-- Fix 2: check pg_hba.conf auth method for your connection type
+$ sudo grep -v '^#' /etc/postgresql/15/main/pg_hba.conf | grep -v '^$'
+
+-- Fix 3: for Docker, use the correct POSTGRES_PASSWORD env
+$ docker run -e POSTGRES_PASSWORD=mypass postgres:16
+
+-- Fix 4: force md5 for legacy clients
+-- postgresql.conf: password_encryption = md5
+-- then: ALTER USER postgres WITH PASSWORD 'new';
+-- reload config
+
+-- Fix 5: verify user exists
+$ sudo -u postgres psql -c "SELECT usename FROM pg_user;"
+
+-- Fix 6: reload pg_hba after edits
+$ sudo systemctl reload postgresql`,
+    steps: [
+      "Confirm the user exists: sudo -u postgres psql -c 'SELECT usename FROM pg_user;'",
+      "If user exists but password fails, reset it: ALTER USER postgres WITH PASSWORD 'new_pw';",
+      "Check pg_hba.conf auth method for your connection type (local = Unix socket, host = TCP)",
+      "Match the method: peer means shell user must equal DB user; md5/scram requires password",
+      "For Docker: check POSTGRES_PASSWORD env, use the same password",
+      "Reload config: sudo systemctl reload postgresql (or SELECT pg_reload_conf();)"
+    ],
+    faqs: [
+      {q: "What is the difference between md5 and scram-sha-256?", a: "Both are password hashes. md5 is weaker and old. scram-sha-256 is the modern default (PG 14+). The client and server must agree - older JDBC/psycopg2 drivers may send md5 only. Set password_encryption=md5 in postgresql.conf for legacy clients."},
+      {q: "How do I change the auth method in pg_hba.conf?", a: "Edit /etc/postgresql/15/main/pg_hba.conf (version path varies). Change the METHOD column from peer to scram-sha-256 (or md5). Reload: sudo systemctl reload postgresql. Never use trust in production - it accepts any password."},
+      {q: "Why does psql work locally but my app fails?", a: "Local psql uses peer auth (shell user = DB user) which needs no password. Your app uses TCP - pg_hba.conf has a different rule for host connections requiring md5/scram. Add a host line for your app's IP range: host all all 127.0.0.1/32 scram-sha-256."},
+      {q: "What does 'no pg_hba.conf entry for host' mean?", a: "pg_hba.conf has no rule matching your client IP, user, or database. Add a line: host all all <IP>/32 scram-sha-256 (replace <IP>). Then reload with sudo systemctl reload postgresql."},
+      {q: "How do I reset the postgres password if I am locked out?", a: "Edit pg_hba.conf to set the local line to trust: local all postgres trust. Reload config. Connect with psql -U postgres (no password). ALTER USER postgres WITH PASSWORD 'new_pw'. Set trust back to scram-sha-256. Reload again."}
+    ],
+    related: ['mysql-error-1045-access-denied', 'postgresql-relation-does-not-exist'],
+    deepDive: [
+      {
+        heading: 'pg_hba.conf: the actual auth rules',
+        blocks: [
+          `pg_hba.conf is evaluated top-to-bottom, first match wins. Columns: TYPE (local/host/hostssl), DATABASE, USER, ADDRESS, METHOD. A typical local line: \`local all postgres peer\` means "Unix socket, any db, user postgres, peer auth". A host line: \`host all all 127.0.0.1/32 scram-sha-256\` means "TCP from localhost, any db, any user, password via SCRAM".`,
+          `Find your file: \`sudo -u postgres psql -c "SHOW hba_file;"\`. Edit it, then \`sudo systemctl reload postgresql\`. A reload (not restart) re-reads pg_hba without dropping connections.`
+        ]
+      },
+      {
+        heading: 'Password encryption: scram-sha-256 vs md5',
+        blocks: [
+          `PG 14+ defaults to scram-sha-256 (stronger). But older clients (JDBC < 42.2.10, psycopg2 < 2.8, older Go pq) only speak md5. When server is scram and client is md5, auth fails with 28P01 - and the error message does not tell you why.`,
+          `Fix for legacy clients: \`password_encryption = md5\` in postgresql.conf, reload, then \`ALTER USER postgres WITH PASSWORD 'new';\` to rehash existing passwords as md5. This works for PG 14+ too - passwords are stored in whichever format the server is configured for.`
+        ]
+      },
+      {
+        heading: 'Docker postgres: env vars and volume traps',
+        blocks: [
+          `When you run \`docker run -e POSTGRES_PASSWORD=mypass postgres:16\`, the env var sets the password ONLY on first container creation (empty data volume). If you change the env var later, the password in the running database is unchanged - you must ALTER USER manually.`,
+          `If POSTGRES_PASSWORD is not set, the container exits. Check with \`docker logs <container>\` - it usually says "POSTGRES_PASSWORD is required". Use \`POSTGRES_HOST_AUTH_METHOD=trust\` for local dev only, never production.`
+        ]
+      },
+      {
+        heading: 'Recovery: locked out of postgres user',
+        blocks: [
+          `Edit pg_hba.conf: change the \`local all postgres\` line to \`local all postgres trust\` (temporary). Reload: \`sudo systemctl reload postgresql\`. Connect: \`sudo -u postgres psql\` (no password needed). Run \`ALTER USER postgres WITH PASSWORD 'new_pw';\`. Set the auth method back to scram-sha-256. Reload again.`,
+          `This works because trust accepts any connection for that specific user/database/type combination. It is a break-glass procedure - revert immediately after. Never leave trust in production.`
+        ]
+      }
+    ],
+    searchKeywords: ["postgresql password authentication failed", "postgres error 28p01", "psql password authentication failed", "postgres docker password", "pg_hba.conf authentication"]
+  },
+  {
+    slug: 'mysql-error-1215-cannot-add-foreign-key',
+    title: "Fix MySQL ERROR 1215: Cannot Add Foreign Key Constraint",
+    exactMessage: "ERROR 1215 (HY000): Cannot add foreign key constraint",
+    metaTitle: "Fix MySQL ERROR 1215: Cannot Add Foreign Key Constraint",
+    metaDescription: "Fix MySQL ERROR 1215 'Cannot add foreign key constraint'. Find type, charset, engine or index mismatches with real commands and SHOW ENGINE INNODB STATUS.",
+    shortAnswer: "MySQL ERROR 1215 means the foreign key you tried to ADD could not be created. This is a schema-time error (not insert-time - that is 1452). The usual causes are type mismatch between child and parent column (INT vs BIGINT, unsigned vs signed), charset or collation mismatch on VARCHAR keys, missing index on the referenced column, different storage engines (InnoDB vs MyISAM), or ON DELETE SET NULL on a NOT NULL column.",
+    cause: "MySQL enforces seven rules for a foreign key: both columns must be the same type (INT vs BIGINT is rejected), same signed/unsigned, same charset and collation, both tables must be InnoDB, the referenced column must have an index (usually the primary key), the constraint name must be unique in the schema, and ON DELETE/UPDATE SET NULL requires the child column to allow NULL. ERROR 1215 is generic - MySQL logs the specific reason in SHOW ENGINE INNODB STATUS under LATEST FOREIGN KEY ERROR.",
+    badCode: `-- Wrong 1: type mismatch
+CREATE TABLE users (id INT PRIMARY KEY);
+CREATE TABLE orders (user_id BIGINT, FOREIGN KEY (user_id) REFERENCES users(id));
+-- ERROR 1215 (HY000): Cannot add foreign key constraint
+
+-- Wrong 2: unsigned vs signed
+CREATE TABLE users (id INT UNSIGNED PRIMARY KEY);
+CREATE TABLE orders (user_id INT, FOREIGN KEY (user_id) REFERENCES users(id));
+
+-- Wrong 3: charset mismatch on VARCHAR
+-- parent: VARCHAR(64) CHARACTER SET utf8mb4
+-- child: VARCHAR(64) CHARACTER SET latin1
+
+-- Wrong 4: MyISAM parent (FK not supported)
+CREATE TABLE users (id INT PRIMARY KEY) ENGINE=MyISAM;
+CREATE TABLE orders (user_id INT, FOREIGN KEY (user_id) REFERENCES users(id));
+
+-- Wrong 5: referenced column has no index
+CREATE TABLE users (code VARCHAR(20));
+CREATE TABLE orders (user_code VARCHAR(20),
+  FOREIGN KEY (user_code) REFERENCES users(code));  -- users.code not indexed`,
+    goodCode: `-- Fix 1: match the types exactly
+CREATE TABLE orders (
+  user_id BIGINT,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);  -- users.id must also be BIGINT
+
+-- Fix 2: match signed/unsigned
+-- Both INT UNSIGNED, or both INT
+
+-- Fix 3: match charset and collation
+-- Both VARCHAR(...) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
+
+-- Fix 4: both tables must be InnoDB
+ALTER TABLE users ENGINE=InnoDB;
+ALTER TABLE orders ENGINE=InnoDB;
+
+-- Fix 5: index the referenced column first
+CREATE INDEX idx_users_code ON users (code);
+-- then add the FK
+
+-- Diagnostic: read the exact reason
+SHOW ENGINE INNODB STATUS;
+-- Look for LATEST FOREIGN KEY ERROR - it names the exact reason
+
+-- Check both column types side by side
+SHOW COLUMNS FROM users LIKE 'id';
+SHOW COLUMNS FROM orders LIKE 'user_id';`,
+    steps: [
+      "Run SHOW ENGINE INNODB STATUS; and read the LATEST FOREIGN KEY ERROR section - MySQL prints the exact reason",
+      "Compare column types: SHOW COLUMNS FROM child LIKE 'col'; SHOW COLUMNS FROM parent LIKE 'col'; - types, signed/unsigned, charset must match exactly",
+      "Check engine: SHOW TABLE STATUS LIKE 'parent'; SHOW TABLE STATUS LIKE 'child'; - both must be InnoDB",
+      "Verify the referenced column has an index: SHOW INDEX FROM parent; - look for the column",
+      "Fix the mismatch: ALTER the column type, add index, change engine",
+      "Retry the ALTER TABLE ADD CONSTRAINT"
+    ],
+    faqs: [
+      {q: "What is the difference between ERROR 1215 and 1452?", a: "1215 is schema-time - the foreign key definition itself is invalid (types do not match, index missing, wrong engine). 1452 is insert-time - the schema is fine but the parent row is missing. Read the error: 1215 happens on CREATE/ALTER TABLE, 1452 happens on INSERT/UPDATE."},
+      {q: "How do I find the specific reason for ERROR 1215?", a: "Run SHOW ENGINE INNODB STATUS and read the LATEST FOREIGN KEY ERROR section. MySQL prints the exact failed condition (e.g. 'Referenced column X not found', 'Check constraint failed', 'Field type mismatch'). This is the only reliable diagnostic."},
+      {q: "Can I add a foreign key when the referenced column is not indexed?", a: "No - the parent column must have an index (usually the primary key or a unique key). CREATE INDEX idx_parent_col ON parent (col); first, then add the FK. InnoDB requires the index for FK referential integrity."},
+      {q: "Why does 1215 happen on InnoDB when MyISAM does not support foreign keys at all?", a: "MyISAM silently accepts FK syntax but does not enforce it. When you try to add an FK to a MyISAM table, InnoDB parser rejects it with 1215. Convert both tables to InnoDB first: ALTER TABLE t ENGINE=InnoDB;."},
+      {q: "Can I use ON DELETE SET NULL on a NOT NULL column?", a: "No - SET NULL requires the child column to accept NULL values. If the column is NOT NULL, the FK cannot use SET NULL. Either make the column nullable or use ON DELETE CASCADE instead."}
+    ],
+    related: ['mysql-error-1452-foreign-key-constraint', 'mysql-error-1062-duplicate-entry'],
+    deepDive: [
+      {
+        heading: 'SHOW ENGINE INNODB STATUS: the only reliable diagnostic',
+        blocks: [
+          `ERROR 1215 is a generic catch-all. The specific reason is written to the InnoDB status log. Run \`SHOW ENGINE INNODB STATUS;\` and scroll to the section "LATEST FOREIGN KEY ERROR". It usually appears within the first 200 lines of the output.`,
+          `The LATEST FOREIGN KEY ERROR section names exactly what failed - for example: "Foreign key constraint fails", "Referenced column X not found", "Field type mismatch", or "Checksum mismatch". This is your pinpoint.`
+        ]
+      },
+      {
+        heading: 'The 7 rules for a valid foreign key',
+        blocks: [
+          `Both columns must be the same type (INT = INT, not INT vs BIGINT). Both must be the same signed/unsigned. VARCHAR columns must have the same charset and collation. Both tables must be InnoDB (MyISAM does not support FK). The referenced column must have an index (usually the primary key). The constraint name must be unique in the schema. And ON DELETE/UPDATE SET NULL requires the child column to allow NULL.`,
+          `Any one of these failing produces 1215. The LATEST FOREIGN KEY ERROR section in SHOW ENGINE INNODB STATUS names which rule was violated - read it before guessing.`
+        ]
+      },
+      {
+        heading: 'Type and charset matching in practice',
+        blocks: [
+          `Compare \`SHOW COLUMNS FROM users LIKE 'id';\` with \`SHOW COLUMNS FROM orders LIKE 'user_id';\`. The "Type" column must match exactly: INT vs BIGINT, INT UNSIGNED vs INT, VARCHAR(64) utf8mb4 vs VARCHAR(64) latin1 are all mismatches.`,
+          `For VARCHAR, also check the collation: \`SHOW FULL COLUMNS FROM users LIKE 'email';\` shows the Collation column. Both columns must have the same charset AND collation. Fix: ALTER TABLE orders MODIFY user_code VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;.`
+        ]
+      },
+      {
+        heading: 'The engine and index gotcha',
+        blocks: [
+          `MyISAM tables parse FK syntax but do not enforce it - and creating an FK from an InnoDB child to a MyISAM parent fails with 1215. Check: \`SHOW TABLE STATUS LIKE 'users';\` - Engine column must be InnoDB. Convert: \`ALTER TABLE users ENGINE=InnoDB;\`.`,
+          `The parent column must have an index. If your parent FK points at a non-primary unique column without an index, run \`CREATE INDEX idx_col ON parent (col);\` first, then add the FK. InnoDB requires this index for referential integrity checks.`
+        ]
+      }
+    ],
+    searchKeywords: ["mysql error 1215", "cannot add foreign key constraint", "mysql foreign key 1215", "mysql 1215 hy000", "mysql add foreign key error"]
   }
+
 ];

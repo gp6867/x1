@@ -137,6 +137,11 @@ const ROUTE_MAP = {
   '/sql-errors/mysql-error-1049-unknown-database': '/sql-errors/mysql-error-1049-unknown-database',
   '/sql-errors/postgresql-relation-does-not-exist': '/sql-errors/postgresql-relation-does-not-exist',
   '/sql-errors/mysql-error-1146-table-doesnt-exist': '/sql-errors/mysql-error-1146-table-doesnt-exist',
+  '/sql-errors/mysql-error-1064-sql-syntax': '/sql-errors/mysql-error-1064-sql-syntax',
+  '/sql-errors/mysql-error-2002-cant-connect-localhost': '/sql-errors/mysql-error-2002-cant-connect-localhost',
+  '/sql-errors/mysql-error-1048-column-cannot-be-null': '/sql-errors/mysql-error-1048-column-cannot-be-null',
+  '/sql-errors/postgresql-password-authentication-failed': '/sql-errors/postgresql-password-authentication-failed',
+  '/sql-errors/mysql-error-1215-cannot-add-foreign-key': '/sql-errors/mysql-error-1215-cannot-add-foreign-key',
 };
 
 const PORT = 4173;

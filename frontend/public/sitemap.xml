@@ -762,4 +762,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1064-sql-syntax</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-2002-cant-connect-localhost</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1048-column-cannot-be-null</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/postgresql-password-authentication-failed</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/sql-errors/mysql-error-1215-cannot-add-foreign-key</loc>
+      <lastmod>2026-12-21</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>
