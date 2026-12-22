@@ -163,6 +163,16 @@ const ROUTE_MAP = {
   '/react-errors/cannot-update-component-while-rendering-different-component': '/react-errors/cannot-update-component-while-rendering-different-component',
   '/react-errors/reactdom-render-not-supported-react-18': '/react-errors/reactdom-render-not-supported-react-18',
   '/react-errors/module-not-found-cant-resolve-react': '/react-errors/module-not-found-cant-resolve-react',
+  '/react-errors/unexpected-token-in-react': '/react-errors/unexpected-token-in-react',
+  '/react-errors/rendered-more-hooks-than-during-previous-render': '/react-errors/rendered-more-hooks-than-during-previous-render',
+  '/react-errors/cannot-destructure-property-of-undefined': '/react-errors/cannot-destructure-property-of-undefined',
+  '/react-errors/cors-error-react-fetch': '/react-errors/cors-error-react-fetch',
+  '/react-errors/cannot-find-module-react-scripts': '/react-errors/cannot-find-module-react-scripts',
+  '/react-errors/setstate-unmounted-component-warning': '/react-errors/setstate-unmounted-component-warning',
+  '/react-errors/useeffect-not-exported-from-react': '/react-errors/useeffect-not-exported-from-react',
+  '/react-errors/cannot-read-property-then-of-undefined': '/react-errors/cannot-read-property-then-of-undefined',
+  '/react-errors/no-routes-matched-location': '/react-errors/no-routes-matched-location',
+  '/react-errors/switch-not-exported-react-router-dom': '/react-errors/switch-not-exported-react-router-dom',
 };
 
 const PORT = 4173;
