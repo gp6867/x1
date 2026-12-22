@@ -173,6 +173,22 @@ const ROUTE_MAP = {
   '/react-errors/cannot-read-property-then-of-undefined': '/react-errors/cannot-read-property-then-of-undefined',
   '/react-errors/no-routes-matched-location': '/react-errors/no-routes-matched-location',
   '/react-errors/switch-not-exported-react-router-dom': '/react-errors/switch-not-exported-react-router-dom',
+  '/nodejs-errors': '/nodejs-errors',
+  '/nodejs-errors/eaddrinuse-address-already-in-use': '/nodejs-errors/eaddrinuse-address-already-in-use',
+  '/nodejs-errors/unhandled-promise-rejection': '/nodejs-errors/unhandled-promise-rejection',
+  '/nodejs-errors/err-http-headers-sent': '/nodejs-errors/err-http-headers-sent',
+  '/nodejs-errors/javascript-heap-out-of-memory': '/nodejs-errors/javascript-heap-out-of-memory',
+  '/nodejs-errors/econnrefused-connect-error': '/nodejs-errors/econnrefused-connect-error',
+  '/nodejs-errors/cannot-use-import-statement-outside-module': '/nodejs-errors/cannot-use-import-statement-outside-module',
+  '/nodejs-errors/err-ossl-evp-unsupported': '/nodejs-errors/err-ossl-evp-unsupported',
+  '/nodejs-errors/cannot-find-module-express': '/nodejs-errors/cannot-find-module-express',
+  '/nodejs-errors/maximum-call-stack-size-exceeded': '/nodejs-errors/maximum-call-stack-size-exceeded',
+  '/nodejs-errors/eacces-permission-denied': '/nodejs-errors/eacces-permission-denied',
+  '/nodejs-errors/err-require-esm': '/nodejs-errors/err-require-esm',
+  '/nodejs-errors/etimedout-connection-timeout': '/nodejs-errors/etimedout-connection-timeout',
+  '/nodejs-errors/emfile-too-many-open-files': '/nodejs-errors/emfile-too-many-open-files',
+  '/nodejs-errors/err-invalid-arg-type': '/nodejs-errors/err-invalid-arg-type',
+  '/nodejs-errors/err-stream-write-after-end': '/nodejs-errors/err-stream-write-after-end',
 };
 
 const PORT = 4173;
