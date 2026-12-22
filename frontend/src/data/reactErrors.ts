@@ -1720,8 +1720,7 @@ $ ./node_modules/.bin/react-scripts start`,
       }
     ],
     searchKeywords: ["cannot find module react-scripts", "react-scripts missing", "react-scripts error", "create react app react-scripts", "npm start react-scripts error"]
-  }
-];,
+  },
   {
     slug: 'setstate-unmounted-component-warning',
     title: "Fix React: Can't perform a state update on an unmounted component",
