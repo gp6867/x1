@@ -1867,6 +1867,634 @@ out.end('last');  // end can take final data
       }
     ],
     searchKeywords: ["err_stream_write_after_end", "write after end node", "node stream write after end", "nodejs write after end", "stream write after end fix"]
+  },
+  {
+    slug: 'err-tls-cert-altname-invalid',
+    title: "Fix Node.js: ERR_TLS_CERT_ALTNAME_INVALID (SSL hostname mismatch)",
+    exactMessage: "Error: Hostname/IP does not match certificate's altnames: Host: api.example.com. is not cert's CN: api.internal",
+    metaTitle: "Fix Node.js ERR_TLS_CERT_ALTNAME_INVALID (SSL Mismatch)",
+    metaDescription: "Fix Node.js ERR_TLS_CERT_ALTNAME_INVALID. Certificate hostname does not match the requested host. Check SAN, NODE_EXTRA_CA_CERTS and proxies with real commands.",
+    shortAnswer: "Node.js ERR_TLS_CERT_ALTNAME_INVALID means the TLS certificate presented by the server does not include the hostname you connected to - the CN or SAN does not match. Causes: self-signed cert missing SAN, wrong URL, corporate proxy doing TLS interception, or a CDN serving the wrong cert. Fix by adding the hostname to the cert's SAN, pointing to the right host, or trusting the internal CA via NODE_EXTRA_CA_CERTS. Never set NODE_TLS_REJECT_UNAUTHORIZED=0 in production.",
+    cause: "During TLS handshake, Node validates that the certificate's Subject Alternative Names (SAN) list or CN field contains the hostname from the request URL. If it does not, Node aborts the handshake with ERR_TLS_CERT_ALTNAME_INVALID before any HTTP request is sent. Modern browsers and Node require SAN - CN alone is deprecated. Common triggers: dev server with self-signed cert that only has CN=localhost but you connect via 127.0.0.1, corporate proxy replacing the cert with its own (only its CA is trusted), a CDN or load balancer misconfigured for the domain, or an API URL pointing at an internal hostname.",
+    badCode: `// Wrong 1: self-signed cert has CN=localhost but you connect to 127.0.0.1
+fetch('https://127.0.0.1:8443/api');
+// Error: Hostname/IP does not match certificate's altnames:
+//   Host: 127.0.0.1. is not cert's CN: localhost
+
+// Wrong 2: cert has no SAN field (old cert)
+// openssl x509 -in cert.pem -text | grep -A1 'Subject:'
+// shows CN=example.com but no X509v3 Subject Alternative Name
+// -> modern Node rejects it
+
+// Wrong 3: corporate proxy replaces cert
+fetch('https://api.stripe.com/v1/charges');
+// Proxy presents cert for 'corp-proxy.local' instead of stripe.com
+// -> ERR_TLS_CERT_ALTNAME_INVALID
+
+// Wrong 4: URL has a subdomain not in the SAN
+fetch('https://staging.api.example.com/data');
+// cert SAN has only api.example.com and *.example.com (one level)
+// -> staging.api is two levels deep, no match
+
+// Wrong 5: "fix" by disabling verification (DANGEROUS)
+process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+// Do not do this in production - defeats TLS entirely`,
+    goodCode: `// Fix 1: add the hostname to the cert's SAN (proper fix)
+// When generating self-signed cert with openssl:
+// openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem \\
+//   -days 365 -subj "/CN=localhost" \\
+//   -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+// Both localhost and 127.0.0.1 are now in SAN
+
+// Fix 2: point at the hostname the cert is issued for
+fetch('https://localhost:8443/api');  // cert has CN=localhost
+
+// Fix 3: trust the corporate CA
+// NODE_EXTRA_CA_CERTS=/path/to/corp-ca.pem node app.js
+// Node merges this with the built-in CA store
+
+// Fix 4: wildcard cert - connect to the covered level
+// cert SAN: *.example.com (one level)
+// fetch('https://api.example.com/data');  // matches
+// not: fetch('https://staging.api.example.com/data');  // two levels, no match
+
+// Fix 5: debug the cert with openssl
+// openssl s_client -connect api.example.com:443 -servername api.example.com </dev/null 2>/dev/null | openssl x509 -noout -text | grep -A1 'Subject Alternative Name'
+
+// Fix 6: if you own the server, renew with SAN
+// Let's Encrypt auto-includes SAN for the requested domain
+
+// Fix 7: for internal APIs, add the internal CA to NODE_EXTRA_CA_CERTS
+// process.env.NODE_EXTRA_CA_CERTS = '/etc/ssl/certs/internal-ca.pem'`,
+    steps: [
+      "Read the error - it names the requested Host and the cert's CN",
+      "Run openssl s_client to inspect the actual certificate SAN list",
+      "Compare the request hostname with the SAN entries - they must match exactly",
+      "If using self-signed cert: regenerate with SAN including all needed hostnames",
+      "If behind a corporate proxy: export the proxy CA and use NODE_EXTRA_CA_CERTS",
+      "Never set NODE_TLS_REJECT_UNAUTHORIZED=0 in production - it disables TLS verification entirely"
+    ],
+    faqs: [
+      {q: "What is a SAN and why does it matter?", a: "Subject Alternative Name is a certificate extension that lists every hostname the cert is valid for. Modern TLS requires SAN - the old CN field alone is deprecated. Node checks the requested hostname against the SAN list."},
+      {q: "Is NODE_TLS_REJECT_UNAUTHORIZED=0 safe?", a: "No - it disables TLS certificate validation for the whole process. Any MITM (corporate proxy, attacker on public WiFi) can read your traffic. Never in production. Use NODE_EXTRA_CA_CERTS with the proper CA instead."},
+      {q: "Why does it work in the browser but fail in Node?", a: "The browser uses the system CA store (which may include your corporate proxy CA). Node uses its own built-in CA store plus NODE_EXTRA_CA_CERTS. If Node does not trust the proxy CA, it rejects the cert."},
+      {q: "How do I inspect a certificate from Node?", a: "Use tls.connect({ host, port, servername: host }) and read socket.getPeerCertificate(). Or from CLI: openssl s_client -connect host:443 -servername host. The output shows SAN, CN, and the issuer."},
+      {q: "Does NODE_EXTRA_CA_CERTS replace the built-in CA store?", a: "No - it extends it. Node merges the file with its built-in store. Use it for internal CAs. For full replacement in rare cases, use --use-openssl-ca on older Node."}
+    ],
+    related: ['econnrefused-connect-error', 'etimedout-connection-timeout'],
+    deepDive: [
+      {
+        heading: 'Reading the TLS mismatch message',
+        blocks: [
+          `The error names two things: the Host you connected to and the cert's CN. Host: api.example.com, cert CN: api.internal - they differ. The SAN list is what actually matters - CN is legacy. Node checks every entry in the SAN list against the hostname.`,
+          `If the SAN list contains DNS:*.example.com, that matches api.example.com (one level) but not a.b.example.com (two levels). Wildcards only match one label. This is a common trip-up with staging subdomains.`
+        ]
+      },
+      {
+        heading: 'Inspecting the cert: openssl s_client',
+        blocks: [
+          `\`openssl s_client -connect api.example.com:443 -servername api.example.com </dev/null 2>/dev/null | openssl x509 -noout -text | grep -A1 "Subject Alternative Name"\` prints the SAN list. Compare it with your request URL.`,
+          `From Node: \`const tls = require("tls"); const s = tls.connect({ host: "api.example.com", port: 443, servername: "api.example.com" }, () => { console.log(s.getPeerCertificate().subjectaltname); s.end(); });\`. This shows the exact SANs Node sees.`
+        ]
+      },
+      {
+        heading: 'Self-signed certs: regenerate with SAN',
+        blocks: [
+          `Old openssl commands only set CN=localhost. Modern Node rejects that - SAN is required. Regenerate: \`openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 365 -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"\`.`,
+          `The -addext flag (openssl 1.1.1+) adds the SAN extension directly. For mkcert-based dev certs, mkcert already adds SAN for the specified hosts. For Let's Encrypt, SAN is automatic for the requested domain.`
+        ]
+      },
+      {
+        heading: 'Corporate proxies: trust their CA',
+        blocks: [
+          `Corporate proxies do TLS interception - they present their own cert for every site. The browser trusts the proxy CA (installed in the system store), but Node does not. Result: ERR_TLS_CERT_ALTNAME_INVALID on every HTTPS call.`,
+          `Fix: export the proxy's root CA cert (ask IT or find it in the browser store), then run Node with \`NODE_EXTRA_CA_CERTS=/path/to/corp-ca.pem node app.js\`. Node merges this with its built-in CA store. The proxy's cert now validates.`
+        ]
+      }
+    ],
+    searchKeywords: ["err_tls_cert_altname_invalid", "tls cert altname invalid", "node ssl hostname mismatch", "hostname ip does not match certificate", "node extra ca certs"]
+  },
+  {
+    slug: 'enospc-no-space-left-on-device',
+    title: "Fix Node.js: ENOSPC no space left on device",
+    exactMessage: "Error: ENOSPC: no space left on device, write",
+    metaTitle: "Fix Node.js ENOSPC: No Space Left on Device",
+    metaDescription: "Fix Node.js ENOSPC no space left on device. Check df -h and df -i, find large files with du, clean logs and Docker images with real commands.",
+    shortAnswer: "Node.js ENOSPC means the disk or the inode table is full - the OS cannot write the data. Check disk space with df -h and inode usage with df -i (they are different limits). Find what is filling the disk with du -sh, clean old logs and Docker images, and add log rotation. In containers, the problem may be the host's /var/lib/docker.",
+    cause: "ENOSPC is an OS-level error meaning there is no space to complete the write - either disk blocks or inodes are exhausted. Node writes a file, a log line, a cache entry, or a temp file, and the filesystem refuses. Common causes: /var/log filled by unrotated application logs, node_modules bloated with duplicate packages, Docker overlay2 directory on the host growing from images and containers, millions of small files exhausting inodes (df -i shows 100% while df -h shows free space), or a container's writable layer hitting a size limit. The error is different from EACCES (permission) and EMFILE (too many open files).",
+    badCode: `// Wrong 1: logs unrotated, disk full
+// /var/log/myapp.log has grown to 50GB
+// app writes one more line:
+fs.appendFileSync('/var/log/myapp.log', line + '\\n');
+// Error: ENOSPC: no space left on device, write
+
+// Wrong 2: node_modules bloat (many duplicate packages)
+// npm install without dedupe, years of upgrades
+// du -sh node_modules -> 8GB
+// later writes fail because disk has 0 bytes free
+
+// Wrong 3: inodes exhausted (millions of small files)
+// df -h shows 40% used (blocks fine)
+// df -i shows 100% (inodes full)
+// cache directory has 5 million small files
+fs.writeFile('/cache/' + name, data);
+// Error: ENOSPC
+
+// Wrong 4: Docker container layer full
+// container's /tmp or /app grew to the layer size limit
+// app writes a temp file:
+fs.writeFileSync('/tmp/output.pdf', buf);
+// Error: ENOSPC (from container's overlay2 quota)
+
+// Wrong 5: host /var/lib/docker full
+// docker image pull fails with ENOSPC
+// docker build writes to host filesystem, not the container
+// Error: ENOSPC: no space left on device, mkdir`,
+    goodCode: `// Fix 1: check disk space and inode usage
+// $ df -h              // disk blocks
+// $ df -i              // inode usage
+// Both must have free capacity - a filesystem can be full on one while the other is free
+
+// Fix 2: find what is using space
+// $ du -sh /* 2>/dev/null | sort -h | tail -10
+// $ du -sh /var/log/* /var/lib/docker/* 2>/dev/null | sort -h | tail
+
+// Fix 3: clean logs (before adding rotation)
+// $ sudo truncate -s 0 /var/log/myapp.log
+// then add logrotate:
+// /etc/logrotate.d/myapp:
+// /var/log/myapp.log {
+//   daily
+//   rotate 7
+//   compress
+//   missingok
+//   notifempty
+// }
+
+// Fix 4: prune Docker
+// $ docker system prune -a --volumes
+// removes stopped containers, unused images, unused volumes
+// frees GBs if you have old images
+
+// Fix 5: clean node_modules and caches
+// $ rm -rf node_modules package-lock.json
+// $ npm cache clean --force
+// $ npm install
+// npm installs are now smaller - duplicate packages removed
+
+// Fix 6: inodes - find directories with millions of files
+// $ find /path/to/cache -type f | wc -l
+// $ ls -U /path/to/cache | head   // shows first entries
+// $ rm -rf /path/to/cache/*       // clear the cache
+// then add a scheduled cleanup job
+
+// Fix 7: for Docker, check the host
+// $ docker system df              // shows images, containers, volumes usage
+// $ du -sh /var/lib/docker/*      // host-side breakdown
+// prune or move Docker's data-root to a larger disk`,
+    steps: [
+      "Run df -h and df -i - check both disk blocks AND inodes (they are independent limits)",
+      "Find the top space consumers: du -sh /* 2>/dev/null | sort -h | tail -10",
+      "For /var/log issues: truncate the log file and add logrotate",
+      "For Docker: docker system prune -a --volumes, then check /var/lib/docker on the host",
+      "For inode exhaustion: find the directory with millions of files and clear it",
+      "For node_modules: rm -rf node_modules && npm install - the fresh install is smaller"
+    ],
+    faqs: [
+      {q: "What is the difference between disk space and inodes?", a: "Disk space is blocks (bytes). Inodes are the file metadata table - each file uses one inode. A filesystem can have free blocks but no free inodes (millions of tiny files). df -h shows blocks, df -i shows inodes. Both must be free for writes."},
+      {q: "Why did df -h show free space but ENOSPC still happened?", a: "Inodes are exhausted, or you are writing to a different filesystem. df -i shows inode usage. Check the path you are writing to - /tmp may be a separate tmpfs with its own limits."},
+      {q: "How do I clear a Docker-related ENOSPC?", a: "Run docker system prune -a --volumes on the host. Then check /var/lib/docker - that is where images and container layers live. If it is on the root filesystem, consider moving Docker's data-root to a larger disk in /etc/docker/daemon.json."},
+      {q: "Why does a log file cause ENOSPC when the app runs fine?", a: "Unrotated logs grow forever. A 50GB log fills the disk. Fix: truncate the file (truncate -s 0) and add logrotate. Use a log library with built-in rotation (winston, pino) that keeps file sizes bounded."},
+      {q: "How do I check inode usage?", a: "df -i. Look at IUse% - if it is 100%, the filesystem cannot create new files even with free blocks. Find the directory with too many files using find /path -type f | wc -l, then clear it."}
+    ],
+    related: ['emfile-too-many-open-files', 'eacces-permission-denied'],
+    deepDive: [
+      {
+        heading: 'df -h vs df -i: two different limits',
+        blocks: [
+          `\`df -h\` shows disk blocks in human units (GB). \`df -i\` shows inode usage as a percentage. A filesystem with 5GB free but 100% inodes cannot create new files - it can only modify existing ones.`,
+          `Both can trigger ENOSPC. If df -h shows plenty of free space but writes fail, check df -i. The fix for inode exhaustion is deleting many small files (cache directories, session stores, old emails).`
+        ]
+      },
+      {
+        heading: 'Finding the space hogs: du and sort',
+        blocks: [
+          `\`du -sh /* 2>/dev/null | sort -h | tail -10\` shows the top 10 directories by size. Drill down into the largest: \`du -sh /var/* | sort -h | tail\`. Continue until you find the culprit - usually /var/log, /var/lib/docker, or a node_modules.`,
+          `For Docker: \`docker system df\` prints images, containers, volumes, and build cache separately. \`docker system prune -a --volumes\` removes unused ones (stopped containers, images not used by any container, dangling volumes).`
+        ]
+      },
+      {
+        heading: 'Log rotation: never let a log grow forever',
+        blocks: [
+          `Every long-running app writes logs. Without rotation, myapp.log grows to fill the disk. logrotate (Linux) rotates by size or date - /etc/logrotate.d/myapp with daily, rotate 7, compress.`,
+          `In Node, use a log library with rotation: winston-daily-rotate-file, pino-roll, or roarr. Set max size and max files. Do not use \`fs.appendFileSync\` to a single file without a rotation strategy.`
+        ]
+      },
+      {
+        heading: 'Containers: the host filesystem is the limit',
+        blocks: [
+          `A container's writable layer lives on the host under /var/lib/docker/overlay2. When the host is full, the container sees ENOSPC even though df inside the container looks fine. Check the host, not just the container.`,
+          `For short-lived scratch files, use tmpfs mounts (docker run --tmpfs /tmp) - limited to RAM and not written to disk. For app data, mount a named volume on a larger disk. For build caches, docker buildx prune.`
+        ]
+      }
+    ],
+    searchKeywords: ["enospc no space left on device", "node enospc", "enospc nodejs", "no space left on device node", "docker enospc"]
+  },
+  {
+    slug: 'err-http-invalid-status-code',
+    title: "Fix Node.js: ERR_HTTP_INVALID_STATUS_CODE",
+    exactMessage: "RangeError [ERR_HTTP_INVALID_STATUS_CODE]: Invalid status code: 1000",
+    metaTitle: "Fix Node.js ERR_HTTP_INVALID_STATUS_CODE",
+    metaDescription: "Fix Node.js ERR_HTTP_INVALID_STATUS_CODE. Valid HTTP status codes are 100-599. Fix typos, undefined variables and type errors in res.status() with real code.",
+    shortAnswer: "Node.js ERR_HTTP_INVALID_STATUS_CODE means you passed a value to res.status() or res.writeHead() that is not a valid HTTP status code. Valid codes are integers from 100 to 599. Common causes: a typo (res.status(2000)), a variable that is undefined (res.status(err.code) where err.code is undefined), or a string value. Fix by using the correct integer status code, or defaulting to 500 when the code is missing.",
+    cause: "HTTP status codes are three-digit integers from 100 to 599, grouped by class (1xx informational, 2xx success, 3xx redirect, 4xx client error, 5xx server error). Node's http.ServerResponse validates the code and throws ERR_HTTP_INVALID_STATUS_CODE for anything outside that range or non-numeric. Common triggers: copying a code from a library that returns a non-HTTP code (gRPC codes 0-16, MongoDB codes, Stripe error codes), a variable that is undefined when an error has no .status property, a string like '200 OK' instead of 200, or a typo (res.status(4000) instead of 404).",
+    badCode: `// Wrong 1: typo - 2000 instead of 200 or 404
+res.status(2000).json({ ok: true });
+// RangeError [ERR_HTTP_INVALID_STATUS_CODE]: Invalid status code: 2000
+
+// Wrong 2: variable is undefined
+app.get('/user/:id', async (req, res) => {
+  try {
+    const user = await db.user.findById(req.params.id);
+    res.json(user);
+  } catch (err) {
+    res.status(err.code).json({ error: err.message });
+    // err.code is undefined for most errors
+    // RangeError: Invalid status code: undefined
+  }
+});
+
+// Wrong 3: string instead of number
+res.status('200').json({ ok: true });
+// RangeError: Invalid status code: 200 (string, not number)
+
+// Wrong 4: gRPC code (not HTTP)
+const grpcCode = 13;  // gRPC INTERNAL
+res.status(grpcCode).json({ error: 'failed' });
+// 13 is not a valid HTTP status code
+// RangeError: Invalid status code: 13
+
+// Wrong 5: Stripe error code
+res.status(err.raw.code).json({ error: err.message });
+// stripe's code is a string like 'card_declined' - not numeric
+// RangeError: Invalid status code: card_declined
+
+// Wrong 6: status code from a header or env (string)
+const code = process.env.HTTP_STATUS || 500;
+res.status(code);  // env var is '500' string - rejected`,
+    goodCode: `// Fix 1: use the correct numeric code
+res.status(200).json({ ok: true });
+res.status(404).json({ error: 'not found' });
+res.status(500).json({ error: 'server error' });
+
+// Fix 2: default when the variable may be missing
+app.get('/user/:id', async (req, res) => {
+  try {
+    const user = await db.user.findById(req.params.id);
+    res.json(user);
+  } catch (err) {
+    const code = Number.isInteger(err.status) ? err.status : 500;
+    res.status(code).json({ error: err.message });
+  }
+});
+
+// Fix 3: convert string to integer
+res.status(Number('200')).json({ ok: true });
+// or parseInt: res.status(parseInt(String(code), 10))
+
+// Fix 4: map non-HTTP codes to HTTP
+function mapToHttpCode(code) {
+  if (code === 13) return 500;  // gRPC INTERNAL
+  if (code === 3) return 400;   // gRPC INVALID_ARGUMENT
+  return 500;
+}
+res.status(mapToHttpCode(grpcCode)).json({ error: 'failed' });
+
+// Fix 5: validate before sending
+function safeStatus(res, code) {
+  if (!Number.isInteger(code) || code < 100 || code > 599) {
+    code = 500;
+  }
+  return res.status(code);
+}
+safeStatus(res, err.status).json({ error: err.message });
+
+// Fix 6: env var to number
+const code = parseInt(process.env.HTTP_STATUS || '500', 10);
+res.status(code);  // 500 (integer)`,
+    steps: [
+      "Read the error - it names the invalid value (e.g. 1000, undefined, '200')",
+      "Find the res.status() or res.writeHead() call with that value",
+      "Verify the value is an integer between 100 and 599",
+      "If the value comes from err.code or err.status - add a fallback (500) for undefined",
+      "If the value is a string - convert with Number() or parseInt()",
+      "If the code is from a non-HTTP protocol (gRPC, Stripe) - map it to an HTTP code"
+    ],
+    faqs: [
+      {q: "What are valid HTTP status codes?", a: "Integers from 100 to 599. Groups: 1xx informational, 2xx success (200, 201, 204, 206), 3xx redirect (301, 302, 304, 307), 4xx client error (400, 401, 403, 404, 409, 422, 429), 5xx server error (500, 502, 503, 504)."},
+      {q: "Why does res.status(undefined) fail?", a: "undefined is not an integer. Node validates the argument and throws ERR_HTTP_INVALID_STATUS_CODE. In error handlers, err.status is often undefined - always use a fallback: err.status || 500."},
+      {q: "Can I use res.sendStatus(404)?", a: "Yes - res.sendStatus(code) sets the status and sends the default body text for that code. It is a shorthand for res.status(code).send(message). Still requires a valid code."},
+      {q: "What is the difference between ERR_HTTP_INVALID_STATUS_CODE and ERR_HTTP_HEADERS_SENT?", a: "INVALID_STATUS_CODE is about the code value you passed to res.status() - wrong type or out of range. HEADERS_SENT is about calling res.send/res.json twice. Different causes and fixes."},
+      {q: "How do I check the range before calling res.status?", a: "if (Number.isInteger(code) && code >= 100 && code <= 599) res.status(code). Otherwise use 500. Or use a small helper function that normalizes the code."}
+    ],
+    related: ['err-http-headers-sent', 'err-stream-write-after-end'],
+    deepDive: [
+      {
+        heading: 'Valid status codes: the 100-599 range',
+        blocks: [
+          `HTTP status codes are three digits, first digit is the class: 1xx informational, 2xx success, 3xx redirect, 4xx client error, 5xx server error. The valid range is 100-599 inclusive. Anything outside (like 1000, 0, or 13) is rejected.`,
+          `Non-HTTP codes from other protocols must be mapped: gRPC has 0-16 codes (0=OK, 13=INTERNAL), Stripe has string codes (card_declined, insufficient_funds), MongoDB has numeric codes (11000=duplicate). Map these to HTTP 4xx/5xx before setting the status.`
+        ]
+      },
+      {
+        heading: 'The err.status / err.code trap',
+        blocks: [
+          `In error handlers, developers write \`res.status(err.status).json(...)\`. But most errors have no .status property - only frameworks like Express or libraries like @hapi/boom add it. For a raw Error, err.status is undefined -> ERR_HTTP_INVALID_STATUS_CODE.`,
+          `Fix: \`const code = Number.isInteger(err.status) ? err.status : 500;\`. This defaults to 500 for unknown errors and preserves the explicit status when set. Better yet, validate that the status is in the 4xx/5xx range - client errors vs server errors.`
+        ]
+      },
+      {
+        heading: 'Express: res.status() + res.json()',
+        blocks: [
+          `res.status(404).json({ error: 'not found' }) - res.status validates the code immediately, then res.json() writes the response. If the code is invalid, the RangeError fires on res.status() before any headers are sent.`,
+          `res.sendStatus(404) is shorthand - it calls res.status(404) and sends 'Not Found' as body. res.status(404).send('Not Found') is equivalent. Same validation on the code.`
+        ]
+      },
+      {
+        heading: 'Debugging: log the value before res.status()',
+        blocks: [
+          `Add \`console.log('status code:', typeof code, code)\` before res.status(code). This reveals if it is 'undefined', 'string', or a number. Most bugs are undefined or string.`,
+          `For env-var-sourced codes: \`parseInt(process.env.STATUS || '500', 10)\` converts the string to an integer. Env vars are always strings - direct res.status(env.STATUS) fails.`
+        ]
+      }
+    ],
+    searchKeywords: ["err_http_invalid_status_code", "invalid status code node", "nodejs invalid status code", "rangeerror invalid status code", "res status invalid code"]
+  },
+  {
+    slug: 'econnreset-connection-reset',
+    title: "Fix Node.js: ECONNRESET connection reset by peer",
+    exactMessage: "Error: read ECONNRESET",
+    metaTitle: "Fix Node.js ECONNRESET Connection Reset by Peer",
+    metaDescription: "Fix Node.js ECONNRESET. The peer closed the connection abruptly. Match keep-alive timeouts, handle errors, and check load balancer idle timeout with real code.",
+    shortAnswer: "Node.js ECONNRESET means the remote end closed the TCP connection abruptly - the connection was established, then reset. Common causes: an idle keep-alive connection was closed by the server or a load balancer, the server crashed mid-request, or a proxy timed out. Fix by matching client and server keep-alive timeouts, handling socket errors, and retrying idempotent requests. It is different from ECONNREFUSED (host up, port closed) and ETIMEDOUT (no reply at all).",
+    cause: "ECONNRESET fires when the remote peer sends a TCP RST (reset) instead of a graceful FIN. The connection was alive but is now dead. Causes: the server closed an idle keep-alive connection while the client thought it was open (the classic Nginx/ALB timeout race), the server process crashed mid-response, a load balancer or proxy hit its idle_timeout, the peer sent data to a closed socket, or a firewall reset the connection. With HTTP keep-alive, if the client reuse window is longer than the server's, the client writes to a half-closed socket and gets ECONNRESET.",
+    badCode: `// Wrong 1: default HTTP keep-alive, no error handling
+const https = require('https');
+https.get('https://api.example.com/data', (res) => {
+  res.on('data', () => {});
+  res.on('end', () => console.log('done'));
+});
+// Error: read ECONNRESET
+// (no error listener - uncaught)
+
+// Wrong 2: keep-alive agent with no timeout
+const agent = new https.Agent({ keepAlive: true });
+// Node default keep-alive is 5s - if server's is 60s, idle connections get reused
+// but a load balancer with 30s idle_timeout resets them -> ECONNRESET
+
+// Wrong 3: server crashed mid-request
+// process dies during response streaming -> client sees ECONNRESET
+
+// Wrong 4: writing to a socket the server closed
+const socket = net.connect(3000, 'localhost');
+socket.write('hello');   // server closed after idle timeout
+// Error: read ECONNRESET
+
+// Wrong 5: no retry on network errors
+async function getUser(id) {
+  return await fetch('https://api.example.com/user/' + id).then(r => r.json());
+}
+// one ECONNRESET -> whole request fails`,
+    goodCode: `// Fix 1: always attach error handlers
+const https = require('https');
+const req = https.get('https://api.example.com/data', (res) => {
+  res.on('data', () => {});
+  res.on('end', () => console.log('done'));
+});
+req.on('error', (err) => {
+  if (err.code === 'ECONNRESET') console.error('connection reset');
+  else console.error(err);
+});
+
+// Fix 2: tune keep-alive timeouts to match server/proxy
+const agent = new https.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 1000,     // TCP keepalive probes
+  maxSockets: 50,
+  timeout: 25000,           // close idle socket after 25s
+  freeSocketTimeout: 4000,  // destroy free socket after 4s
+});
+// For Nginx proxy_read_timeout (default 60s), client timeout 25s
+// ensures client closes first - no reuse of stale sockets
+
+// Fix 3: fetch with retry on ECONNRESET
+async function fetchRetry(url, retries = 3) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      return await fetch(url, { signal: AbortSignal.timeout(5000) });
+    } catch (err) {
+      if (i === retries - 1) throw err;
+      if (err.cause?.code !== 'ECONNRESET' && err.code !== 'ECONNRESET') throw err;
+      await new Promise(r => setTimeout(r, 200 * 2 ** i));
+    }
+  }
+}
+
+// Fix 4: axios with retry interceptor
+const axios = require('axios');
+axios.defaults.timeout = 5000;
+axios.interceptors.response.use(null, async (error) => {
+  if (error.code === 'ECONNRESET' && !error.config._retry) {
+    error.config._retry = true;
+    return axios(error.config);
+  }
+  return Promise.reject(error);
+});
+
+// Fix 5: for socket.io/WebSocket, handle reconnect
+socket.on('close', (reason) => {
+  console.log('socket closed:', reason);
+  // reconnect logic (socket.io auto-reconnects)
+});
+
+// Fix 6: check server/load balancer idle timeout
+// AWS ALB: default 60s idle_timeout
+// nginx: proxy_read_timeout 60s
+// Match client timeouts shorter than these`,
+    steps: [
+      "Attach an error handler to the request/socket - read the exact error code (ECONNRESET vs ECONNREFUSED)",
+      "Check server logs for crashes or graceful restarts at the time of the error",
+      "Check the load balancer/proxy idle timeout (AWS ALB default 60s, nginx proxy_read_timeout 60s)",
+      "Tune client keep-alive: set timeout shorter than the server's idle timeout",
+      "Add retry logic for idempotent requests (GET, PUT) - ECONNRESET is often transient",
+      "For WebSockets, add reconnect logic (socket.io auto-reconnects; raw ws needs manual)"
+    ],
+    faqs: [
+      {q: "What is the difference between ECONNRESET and ECONNREFUSED?", a: "ECONNREFUSED: the host is up but no process is listening on the port - the OS replies with RST immediately (connection never established). ECONNRESET: the connection was established, then the peer reset it (connection died mid-flight). Different causes and fixes."},
+      {q: "Why does ECONNRESET happen on keep-alive connections?", a: "A load balancer or server closes idle connections after an idle_timeout. If the client's keep-alive window is longer, it may try to reuse a connection the server already closed - the server sends RST -> ECONNRESET. Match the client timeout shorter than the server idle_timeout."},
+      {q: "Is ECONNRESET always a network problem?", a: "No. The server can also crash mid-response (OOM, uncaught exception) which triggers ECONNRESET on the client. Check server logs for crash entries at the same timestamp. Also check if the client is sending to a socket that was already closed."},
+      {q: "How do I retry on ECONNRESET?", a: "Wrap the request in a retry loop with backoff. Only retry idempotent requests (GET, PUT). For POST, retry only if the server is idempotent (idempotency keys) - otherwise a retry might duplicate the action."},
+      {q: "Does ECONNRESET happen in Docker/Kubernetes?", a: "Yes - common. The pod or container restarts, the service endpoint changes, or a healthcheck fails and traffic is dropped mid-request. Check pod restart counts (kubectl get pods), and check the pod's terminationGracePeriod - if too short, connections are reset before they drain."}
+    ],
+    related: ['econnrefused-connect-error', 'eaddrinuse-address-already-in-use'],
+    deepDive: [
+      {
+        heading: 'ECONNRESET vs ECONNREFUSED vs ETIMEDOUT',
+        blocks: [
+          `ECONNREFUSED: the port is closed (no listener). The OS sends RST immediately - no connection established. ETIMEDOUT: no reply at all (firewall DROP, host unreachable). ECONNRESET: the connection was established, then the peer sent RST - it died mid-flight.`,
+          `Reading the error code carefully matters: ECONNREFUSED -> start the service. ETIMEDOUT -> check firewall/routing. ECONNRESET -> check for crashes, idle timeouts, and add retry.`
+        ]
+      },
+      {
+        heading: 'The keep-alive race: why it happens',
+        blocks: [
+          `With HTTP keep-alive, the client holds a TCP socket open to reuse for the next request. If the server (or an intermediate proxy) closes the socket due to idle_timeout, the client does not know - the TCP FIN is in flight. When the client tries to reuse that socket, the server responds with RST -> ECONNRESET.`,
+          `AWS ALB default idle_timeout is 60 seconds. nginx proxy_read_timeout is 60s. Node's http.Agent default keepAliveMsecs is 1000ms but there is no freeSocketTimeout by default - idle sockets live forever. Set freeSocketTimeout to something shorter than the proxy timeout, e.g. 30s.`
+        ]
+      },
+      {
+        heading: 'Server crashes: check the logs',
+        blocks: [
+          `If the server process crashes mid-response (uncaught exception, OOM kill), the TCP connection is closed without a proper HTTP response. The client sees ECONNRESET (not ECONNREFUSED - the connection was open when the crash happened).`,
+          `Check the server's logs around the timestamp of the ECONNRESET. Look for uncaughtException, OOM killer messages in dmesg, or process restart events (systemd, PM2). If the server restarted, fix the crash - do not just add retry.`
+        ]
+      },
+      {
+        heading: 'Kubernetes: terminationGracePeriod and connection draining',
+        blocks: [
+          `In Kubernetes, when a pod is terminated (rolling update, scale down), it gets SIGTERM and the terminationGracePeriodSeconds (default 30s) to finish. If a request is in flight when the grace period ends, SIGKILL follows - the connection is reset (ECONNRESET on the client).`,
+          `Fix: preStop hook with a sleep (e.g. 10s) before the app stops accepting new connections, and a long enough terminationGracePeriodSeconds (30-60s). The graceful shutdown of the HTTP server (server.close) should drain active connections.`
+        ]
+      }
+    ],
+    searchKeywords: ["econnreset", "node econnreset", "connection reset by peer node", "read econnreset", "econnreset nodejs fix"]
+  },
+  {
+    slug: 'err-module-not-found-esm',
+    title: "Fix Node.js: ERR_MODULE_NOT_FOUND (ESM import not found)",
+    exactMessage: "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/path/to/file' imported from /path/to/entry.js",
+    metaTitle: "Fix Node.js ERR_MODULE_NOT_FOUND (ESM)",
+    metaDescription: "Fix Node.js ERR_MODULE_NOT_FOUND in ESM. Add the .js extension, check package.json exports, and verify the package is installed with real fixes.",
+    shortAnswer: "Node.js ERR_MODULE_NOT_FOUND is the ESM-specific module not found error. In ESM, relative imports must include the file extension (import './utils.js' not './utils'), and package imports must match the package.json exports field. Fix by adding the .js extension to relative imports, verifying the package is installed, and checking that the subpath is exported in the package's exports map.",
+    cause: "ESM enforces stricter module resolution than CommonJS. In CJS, require('./utils') tries .js, .json, and index.js automatically. In ESM, import './utils' fails with ERR_MODULE_NOT_FOUND - the extension is required (import './utils.js'). For package imports, the package.json exports field defines what can be imported: if it only exports '.', then import 'pkg/subpath' fails. ESM also has strict case sensitivity (even on macOS/Windows). Common causes: missing .js extension in a relative import, subpath not listed in exports, package not installed, wrong file name case, or directory imports (ESM does not support import './folder' for index.js).",
+    badCode: `// Wrong 1: relative import missing .js extension
+import { helper } from './utils';
+// ERR_MODULE_NOT_FOUND: Cannot find module '/app/src/utils'
+// (ESM does not auto-append .js)
+
+// Wrong 2: importing a directory
+import { handler } from './routes';
+// ESM does not auto-resolve ./routes/index.js
+// ERR_MODULE_NOT_FOUND
+
+// Wrong 3: subpath not in package.json exports
+import { something } from 'pkg/submodule';
+// if pkg's package.json exports only has "." (root)
+// ERR_MODULE_NOT_FOUND: Package subpath is not defined by "exports"
+
+// Wrong 4: case mismatch (macOS/Windows too, ESM is case-sensitive)
+import { helper } from './Utils.js';
+// actual file: utils.js - case differs
+// ERR_MODULE_NOT_FOUND
+
+// Wrong 5: TypeScript path alias not resolved in ESM
+import { helper } from '@/utils';
+// tsconfig paths only works with a bundler or ts-node
+// plain node with ESM cannot resolve @/ - ERR_MODULE_NOT_FOUND`,
+    goodCode: `// Fix 1: add the .js extension (even in .ts source when targeting ESM)
+import { helper } from './utils.js';
+// TypeScript: set "moduleResolution": "NodeNext" - the .js stays in emitted code
+
+// Fix 2: import the file directly, not the directory
+import { handler } from './routes/index.js';
+
+// Fix 3: package.json exports for the package you maintain
+// package.json:
+{
+  "name": "my-pkg",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./submodule": "./sub.js",
+    "./utils/*": "./utils/*.js"
+  }
+}
+// now import 'my-pkg/submodule' and import 'my-pkg/utils/date' work
+
+// Fix 4: case must match exactly
+import { helper } from './utils.js';
+
+// Fix 5: TypeScript path alias with tsc
+// tsconfig.json:
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  }
+}
+// build with tsc - paths are rewritten in output
+// for ts-node ESM: use tsconfig-paths/register or tsx
+
+// Fix 6: for dynamic import in CJS, import the .js file
+const { helper } = await import('./utils.js');
+
+// Fix 7: import map (Node 21+) - subpath remapping
+// package.json:
+{
+  "imports": {
+    "#utils": "./src/utils/index.js"
+  }
+}
+// import { helper } from '#utils';`,
+    steps: [
+      "Read the error - it names the module path that failed",
+      "Check if it is a relative import (./ or ../) - add the .js extension",
+      "If it is a directory import (./routes) - point at the file (./routes/index.js)",
+      "If it is a package import - check node_modules/pkg exists and its package.json exports includes the subpath",
+      "Check the file name case - ESM is case-sensitive even on macOS",
+      "For TypeScript path aliases - ensure the build rewrites them or use tsx"
+    ],
+    faqs: [
+      {q: "What is the difference between MODULE_NOT_FOUND and ERR_MODULE_NOT_FOUND?", a: "MODULE_NOT_FOUND (no ERR prefix) is the CommonJS error - require() could not find the package. ERR_MODULE_NOT_FOUND is the ESM error - import could not resolve. ESM is stricter: it needs extensions and package exports."},
+      {q: "Why does import './utils' fail but require('./utils') works?", a: "CommonJS auto-appends .js, .json, and index.js during resolution. ESM does not - the spec requires the full path including extension. This is intentional: ESM resolution is deterministic and faster."},
+      {q: "Do I need .js in TypeScript source too?", a: "For ESM output (module: NodeNext / ESNext), yes - write import './utils.js' in .ts source. TypeScript keeps the extension in the emitted .js. With moduleResolution: bundler, you can omit it - the bundler resolves."},
+      {q: "What are package.json exports?", a: "The exports field maps subpaths to files: {'.': './index.js', './sub': './sub.js'}. ESM only allows importing paths listed in exports. This replaces the older main/module fields for modern packages."},
+      {q: "Why is ESM case-sensitive on macOS?", a: "macOS filesystem is case-insensitive by default (HFS+, APFS), but Node's ESM resolver is case-sensitive by design. The file system will find the file, but ESM's resolver will check the exact case. Use the exact case as on disk."}
+    ],
+    related: ['cannot-use-import-statement-outside-module', 'err-require-esm'],
+    deepDive: [
+      {
+        heading: 'ESM vs CJS module resolution',
+        blocks: [
+          `CJS: require('./utils') tries utils.js, utils.json, utils/index.js. ESM: import './utils' fails - needs ./utils.js. The rule exists because ESM resolution must be deterministic - no guessing about file extensions.`,
+          `For packages: CJS uses the main field in package.json. ESM uses the exports field (which can map subpaths and conditions). If a package has no exports field, ESM falls back to main - but subpath imports (pkg/sub) still fail.`
+        ]
+      },
+      {
+        heading: 'TypeScript and .js extensions',
+        blocks: [
+          `When targeting ESM (module: NodeNext), TypeScript requires you to write \`import './utils.js'\` even in .ts source. This looks odd (the file is utils.ts) but the compiler rewrites to .js at build time.`,
+          `If you dislike the .js-in-.ts convention, use \`moduleResolution: "bundler"\` - then extensions are optional. But the output must be bundled (Vite, esbuild) - plain \`tsc\` with bundler mode produces imports the runtime cannot resolve.`
+        ]
+      },
+      {
+        heading: 'package.json exports: what is importable',
+        blocks: [
+          `\`"exports": { ".": "./index.js", "./sub": "./sub.js" }\` - consumers can \`import 'pkg'\` and \`import 'pkg/sub'\`. Anything else is blocked - the subpath is not defined. This is intentional: the package author controls the public API.`,
+          `Wildcards: \`"./utils/*": "./utils/*.js"\` allows \`import 'pkg/utils/date'\` -> \`./utils/date.js\`. The * is substituted. The author should export only documented subpaths - a missing one gives ERR_MODULE_NOT_FOUND.`
+        ]
+      },
+      {
+        heading: 'Import maps: Node 21+ subpath imports',
+        blocks: [
+          `For internal monorepo imports, add an imports field to package.json: \`"imports": { "#utils": "./src/utils/index.js" }\`. Then \`import '#utils'\` works inside the package.`,
+          `The # prefix distinguishes these from package imports - they are internal to the package. Only available inside the package itself, not from consumers. Useful for aliases without a bundler.`
+        ]
+      }
+    ],
+    searchKeywords: ["err_module_not_found", "esm module not found node", "node err module not found", "esm import extension", "node esm module not found"]
   }
 
 ];

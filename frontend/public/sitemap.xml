@@ -1074,4 +1074,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/nodejs-errors/err-tls-cert-altname-invalid</loc>
+      <lastmod>2026-12-23</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/nodejs-errors/enospc-no-space-left-on-device</loc>
+      <lastmod>2026-12-23</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/nodejs-errors/err-http-invalid-status-code</loc>
+      <lastmod>2026-12-23</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/nodejs-errors/econnreset-connection-reset</loc>
+      <lastmod>2026-12-23</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/nodejs-errors/err-module-not-found-esm</loc>
+      <lastmod>2026-12-23</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>

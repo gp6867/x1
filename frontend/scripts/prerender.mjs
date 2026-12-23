@@ -189,6 +189,11 @@ const ROUTE_MAP = {
   '/nodejs-errors/emfile-too-many-open-files': '/nodejs-errors/emfile-too-many-open-files',
   '/nodejs-errors/err-invalid-arg-type': '/nodejs-errors/err-invalid-arg-type',
   '/nodejs-errors/err-stream-write-after-end': '/nodejs-errors/err-stream-write-after-end',
+  '/nodejs-errors/err-tls-cert-altname-invalid': '/nodejs-errors/err-tls-cert-altname-invalid',
+  '/nodejs-errors/enospc-no-space-left-on-device': '/nodejs-errors/enospc-no-space-left-on-device',
+  '/nodejs-errors/err-http-invalid-status-code': '/nodejs-errors/err-http-invalid-status-code',
+  '/nodejs-errors/econnreset-connection-reset': '/nodejs-errors/econnreset-connection-reset',
+  '/nodejs-errors/err-module-not-found-esm': '/nodejs-errors/err-module-not-found-esm',
 };
 
 const PORT = 4173;
