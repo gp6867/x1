@@ -25,6 +25,8 @@ const ToolRegexGenerator = lazy(() => import('./pages/ToolRegexGenerator'));
 const ToolCodeExplainer = lazy(() => import('./pages/ToolCodeExplainer'));
 const PythonErrorPage = lazy(() => import('./pages/PythonErrorPage'));
 const PythonErrorsHub = lazy(() => import('./pages/PythonErrorsHub'));
+const NodejsErrorsHub = lazy(() => import('./pages/NodejsErrorsHub'));
+const NodejsErrorPage = lazy(() => import('./pages/NodejsErrorPage'));
 const ReactErrorsHub = lazy(() => import('./pages/ReactErrorsHub'));
 const ReactErrorPage = lazy(() => import('./pages/ReactErrorPage'));
 const SqlErrorsHub = lazy(() => import('./pages/SqlErrorsHub'));
@@ -80,6 +82,8 @@ function App() {
           <Route path="/tools/code-explainer" element={<ToolCodeExplainer />} />
           <Route path="/python-errors" element={<PythonErrorsHub />} />
           <Route path="/python-errors/:slug" element={<PythonErrorPage />} />
+          <Route path="/nodejs-errors" element={<NodejsErrorsHub />} />
+          <Route path="/nodejs-errors/:slug" element={<NodejsErrorPage />} />
           <Route path="/react-errors" element={<ReactErrorsHub />} />
           <Route path="/react-errors/:slug" element={<ReactErrorPage />} />
           <Route path="/sql-errors" element={<SqlErrorsHub />} />
