@@ -41,7 +41,7 @@ const server2 = app.listen(3000);  // EADDRINUSE
 
 // Wrong 4: nodemon crashed, old process still holding the port
 // nodemon app.js -> crash on startup
-// next `npm run dev` -> EADDRINUSE because old process is alive`,
+// next \`npm run dev\` -> EADDRINUSE because old process is alive`,
     goodCode: `// Fix 1: find and kill the blocking process
 // macOS / Linux:
 //   lsof -i :3000
