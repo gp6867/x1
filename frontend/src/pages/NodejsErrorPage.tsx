@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, AlertTriangle, Shield } from 'lucide-react';
 import SEO from '../components/SEO';
 import Footer from '../components/layout/Footer';
+import InlineErrorFixer from '../components/InlineErrorFixer';
 import { nodejsErrors } from '../data/nodejsErrors';
 
 const NodejsErrorPage: React.FC = () => {
@@ -95,6 +96,14 @@ const NodejsErrorPage: React.FC = () => {
             <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase mb-2">Quick answer</p>
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">{error.shortAnswer}</p>
           </div>
+
+          <InlineErrorFixer
+            initialText={error.exactMessage}
+            toolType="nodejs"
+            toolName="Node.js Error Fixer"
+            toolLink="/chat"
+            promptPrefix="Fix this Node.js error and explain briefly:"
+          />
 
           <section className="mb-10">
             <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-3">Why this error happens</h2>
