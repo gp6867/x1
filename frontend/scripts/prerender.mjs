@@ -194,6 +194,12 @@ const ROUTE_MAP = {
   '/nodejs-errors/err-http-invalid-status-code': '/nodejs-errors/err-http-invalid-status-code',
   '/nodejs-errors/econnreset-connection-reset': '/nodejs-errors/econnreset-connection-reset',
   '/nodejs-errors/err-module-not-found-esm': '/nodejs-errors/err-module-not-found-esm',
+  '/php-errors': '/php-errors',
+  '/php-errors/php-fatal-error-allowed-memory-size-exhausted': '/php-errors/php-fatal-error-allowed-memory-size-exhausted',
+  '/php-errors/php-fatal-error-call-to-undefined-function': '/php-errors/php-fatal-error-call-to-undefined-function',
+  '/php-errors/php-parse-error-syntax-error-unexpected': '/php-errors/php-parse-error-syntax-error-unexpected',
+  '/php-errors/php-maximum-execution-time-exceeded': '/php-errors/php-maximum-execution-time-exceeded',
+  '/php-errors/php-undefined-variable': '/php-errors/php-undefined-variable',
 };
 
 const PORT = 4173;
