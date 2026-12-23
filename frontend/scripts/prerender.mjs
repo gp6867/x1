@@ -253,7 +253,7 @@ async function main() {
         timeout: 30000,
       });
 
-      await new Promise((r) => setTimeout(r, 800));
+      await new Promise((r) => setTimeout(r, 200));
 
       const html = await page.content();
 
@@ -303,7 +303,7 @@ async function main() {
 const watchdog = setTimeout(() => {
   console.warn('\n⚠️  Timeout — deploy continues.');
   process.exit(0);
-}, 300_000);
+}, 900_000);
 watchdog.unref();
 
 main().catch((err) => {
