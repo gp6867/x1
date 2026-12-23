@@ -1713,7 +1713,7 @@ fs.readFile(ensureString(config.path, 'config.path'), cb);`,
         ]
       },
       {
-        heading: 'Type coercion: why Number('1000') works',
+        heading: "Type coercion: why Number('1000') works",
         blocks: [
           `Some Node APIs accept strings and coerce them. setTimeout(\"1000\") works because the delay accepts number and string. But crypto.createHash(\"256\") fails because it expects a string, not a number - even though both are "256".`,
           `The error message is the source of truth. Read the "must be of type" part. If it says string, do not pass a number. If it says number, use Number(x) or parseInt(x, 10) - never pass a string.`
