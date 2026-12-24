@@ -27,6 +27,8 @@ const PythonErrorPage = lazy(() => import('./pages/PythonErrorPage'));
 const PythonErrorsHub = lazy(() => import('./pages/PythonErrorsHub'));
 const NodejsErrorsHub = lazy(() => import('./pages/NodejsErrorsHub'));
 const PhpErrorsHub = lazy(() => import('./pages/PhpErrorsHub'));
+const LinuxErrorsHub = lazy(() => import('./pages/LinuxErrorsHub'));
+const LinuxErrorPage = lazy(() => import('./pages/LinuxErrorPage'));
 const PhpErrorPage = lazy(() => import('./pages/PhpErrorPage'));
 const NodejsErrorPage = lazy(() => import('./pages/NodejsErrorPage'));
 const ReactErrorsHub = lazy(() => import('./pages/ReactErrorsHub'));
@@ -88,6 +90,8 @@ function App() {
           <Route path="/nodejs-errors/:slug" element={<NodejsErrorPage />} />
           <Route path="/php-errors" element={<PhpErrorsHub />} />
           <Route path="/php-errors/:slug" element={<PhpErrorPage />} />
+          <Route path="/linux-errors" element={<LinuxErrorsHub />} />
+          <Route path="/linux-errors/:slug" element={<LinuxErrorPage />} />
           <Route path="/react-errors" element={<ReactErrorsHub />} />
           <Route path="/react-errors/:slug" element={<ReactErrorPage />} />
           <Route path="/sql-errors" element={<SqlErrorsHub />} />

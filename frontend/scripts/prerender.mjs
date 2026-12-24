@@ -215,6 +215,12 @@ const ROUTE_MAP = {
   '/php-errors/php-warning-move-uploaded-file-failed-to-open-stream': '/php-errors/php-warning-move-uploaded-file-failed-to-open-stream',
   '/php-errors/php-fatal-error-call-to-undefined-method': '/php-errors/php-fatal-error-call-to-undefined-method',
   '/php-errors/php-pdoexception-sqlstate-hy000-no-connection': '/php-errors/php-pdoexception-sqlstate-hy000-no-connection',
+  '/linux-errors': '/linux-errors',
+  '/linux-errors/bash-command-not-found': '/linux-errors/bash-command-not-found',
+  '/linux-errors/linux-permission-denied': '/linux-errors/linux-permission-denied',
+  '/linux-errors/linux-port-already-in-use': '/linux-errors/linux-port-already-in-use',
+  '/linux-errors/linux-killed-process-out-of-memory': '/linux-errors/linux-killed-process-out-of-memory',
+  '/linux-errors/linux-cannot-open-shared-object-file': '/linux-errors/linux-cannot-open-shared-object-file',
 };
 
 const PORT = 4173;
