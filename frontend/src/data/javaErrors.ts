@@ -1019,6 +1019,541 @@ if (!target.startsWith(uploads)) throw new SecurityException("path traversal");`
       }
     ],
     searchKeywords: ["java filenotfoundexception", "java io filenotfoundexception", "fix filenotfoundexception", "java file not found", "java read file error"]
+  },
+  {
+    slug: 'java-unsupportedclassversionerror',
+    title: "Fix Java: java.lang.UnsupportedClassVersionError",
+    exactMessage: `Exception in thread "main" java.lang.UnsupportedClassVersionError: com/example/Main has been compiled by a more recent version of the Java Runtime (class file version 61.0), this version of the Java Runtime only recognizes class file versions up to 55.0`,
+    metaTitle: "Fix Java UnsupportedClassVersionError (Version Mismatch)",
+    metaDescription: "Fix java.lang.UnsupportedClassVersionError. Match JDK compile version with runtime JRE, compile with --release 8/11/17, and check java -version vs javac -version.",
+    shortAnswer: "Java UnsupportedClassVersionError means the class was compiled with a newer JDK than the JRE that is running it. Fix by running with the matching JRE, or recompiling with the target version: javac --release 11 (or set maven.compiler.release=11 in pom.xml). Check java -version and javac -version to spot the mismatch.",
+    cause: "Each class file has a version number tied to the JDK that compiled it (Java 8 = 52, 11 = 55, 17 = 61, 21 = 65). The JVM refuses to load a class file newer than itself. This happens when you build with JDK 17 but deploy to a server running Java 11, or the IDE uses a different JDK than the terminal, or a dependency was compiled for a newer Java than your runtime.",
+    badCode: `// Wrong 1: compile with JDK 17, run on JRE 11
+// javac Main.java (JDK 17) -> Main.class version 61
+// java Main (JRE 11) ->
+// Exception in thread "main" java.lang.UnsupportedClassVersionError
+
+// Wrong 2: pom.xml targets Java 8 but builds with JDK 17
+// <maven.compiler.source>1.8</maven.compiler.source>
+// <maven.compiler.target>1.8</maven.compiler.target>
+// -> target 1.8 does NOT set the bytecode version alone
+// correct: <maven.compiler.release>8</maven.compiler.release>
+
+// Wrong 3: dependency compiled for Java 17 in a Java 11 runtime
+// jar built with JDK 17 -> class file 61
+// app runs on Java 11 -> UnsupportedClassVersionError
+
+// Wrong 4: multiple JVMs installed, wrong java on PATH
+// /usr/bin/java -> Java 11
+// ~/.sdkman/candidates/java/17/bin/java -> Java 17
+// build with 17, run with /usr/bin/java`,
+    goodCode: `// Fix 1: check the versions
+// java -version        -> runtime JRE version
+// javac -version       -> compiler JDK version
+// file target/classes/com/example/Main.class   -> shows version number
+
+// Fix 2: compile for the target runtime
+// javac --release 11 Main.java    // Java 9+
+// javac -source 11 -target 11 Main.java  // older equivalent
+
+// Fix 3: Maven - use release, not source/target
+// pom.xml
+// <properties>
+//   <maven.compiler.release>11</maven.compiler.release>
+// </properties>
+
+// Fix 4: Gradle
+// build.gradle
+// java {
+//   toolchain {
+//     languageVersion = JavaLanguageVersion.of(11)
+//   }
+// }
+
+// Fix 5: run with the right JRE (the one that compiled it)
+// /usr/lib/jvm/java-17-openjdk/bin/java -jar app.jar
+
+// Fix 6: switch default JDK with update-alternatives (Linux)
+// sudo update-alternatives --config java`,
+    steps: [
+      "Read the error — note the class file version (61) and the JRE max (55)",
+      "Map versions: 52=Java 8, 55=Java 11, 61=Java 17, 65=Java 21",
+      "Check both: java -version (runtime) and javac -version (compiler)",
+      "Recompile for the runtime version: javac --release 11 or set maven.compiler.release",
+      "Or run with the matching JRE: use the path to the newer java binary",
+      "For Docker, use the matching base image: eclipse-temurin:11-jre vs 17-jdk"
+    ],
+    faqs: [
+      {q: "What do the class file versions mean?", a: "Java 8 = 52, Java 9 = 53, Java 10 = 54, Java 11 = 55, Java 12 = 56 ... Java 17 = 61, Java 21 = 65. The JVM only loads class files <= its own version."},
+      {q: "Why does it compile in the IDE but fail on the server?", a: "The IDE uses a JDK (often newer, bundled in IntelliJ) while the server has an older JRE on PATH. Check which java the server runs: which java, java -version."},
+      {q: "Is -source/-target enough in Maven?", a: "No. -source/-target change the syntax and target but can still emit bytecode that calls newer API methods. Use --release (or maven.compiler.release) which enforces both bytecode and API compatibility."},
+      {q: "How do I check a class file's version?", a: "Run file MyClass.class — it prints 'compiled Java class data, version 61.0'. Or javap -verbose MyClass | grep major."},
+      {q: "Why does a library trigger this even though my code is Java 11?", a: "The library JAR was compiled for Java 17. Update the library to a version supporting Java 11, or run the app on Java 17. Check the library's POM/pom for maven.compiler.release."}
+    ],
+    related: ['java-classnotfoundexception', 'java-compile-error-cannot-find-symbol'],
+    deepDive: [
+      {
+        heading: 'Class file version map',
+        blocks: [
+          "Every .class file starts with a major version. Java 8 = 52, 11 = 55, 17 = 61, 21 = 65. The JVM checks the major version and refuses anything higher than its own.",
+          "`file MyClass.class` prints the version. `javap -verbose MyClass | grep major` shows major.minor. Compare with `java -version` on the target machine."
+        ]
+      },
+      {
+        heading: '--release vs -source/-target',
+        blocks: [
+          "`-source 11 -target 11` sets syntax level and bytecode version, but the compiler can still link against JDK 17 APIs (they exist at compile time) — runtime MethodNotFoundError can follow.",
+          "`--release 11` (Java 9+) also restricts the visible APIs to those present in 11. Maven: `<maven.compiler.release>11</maven.compiler.release>`. Gradle toolchains do the same."
+        ]
+      },
+      {
+        heading: 'Docker: base image mismatch',
+        blocks: [
+          "A common CI failure: build with `maven:3.9-eclipse-temurin-17` but run with `eclipse-temurin:11-jre`. The JRE refuses the newer class files.",
+          "Fix: match build and runtime major versions — build with `-17` JDK, run on `eclipse-temurin:17-jre`. Or downgrade the compile version to the runtime you ship."
+        ]
+      },
+      {
+        heading: 'Multiple JVMs on the machine',
+        blocks: [
+          "Linux can have Java 8, 11, 17 installed in /usr/lib/jvm. `java -version` shows the one on PATH; `update-alternatives --config java` switches it.",
+          "Inside IDEs: IntelliJ Project SDK and Run Configuration may use different JDKs. Check Run > Edit Configurations > JRE. Maven runner has its own JRE setting too."
+        ]
+      }
+    ],
+    searchKeywords: ["java unsupportedclassversionerror", "unsupported class version error java", "java class file version error", "java version mismatch", "has been compiled by a more recent version"]
+  },
+  {
+    slug: 'java-ioexception-broken-pipe',
+    title: "Fix Java: java.io.IOException: Broken pipe",
+    exactMessage: `java.io.IOException: Broken pipe`,
+    metaTitle: "Fix Java IOException: Broken Pipe (Client Disconnect)",
+    metaDescription: "Fix Java 'Broken pipe' IOException. Usually the client disconnected before the response. Handle client aborts, configure timeouts and avoid writing to closed sockets.",
+    shortAnswer: "Java 'Broken pipe' IOException means the process wrote to a socket whose other end already closed — usually the HTTP client disconnected (browser closed tab, timeout, LB timeout). It is not a bug in your code. Handle it by catching the exception and aborting the response, tune timeouts, and avoid writing after the client is gone.",
+    cause: "A TCP socket is a pipe. When the remote peer closes its end (client disconnects, LB terminates an idle connection, timeout) and the server writes, the kernel replies with RST and the next write throws IOException: Broken pipe (EPIPE on POSIX). Common in Java web apps when large responses are streamed slowly to a browser that navigated away, or when a proxy timeout hits before the server finishes.",
+    badCode: `// Wrong 1: writing a large response slowly - client gives up
+@GetMapping("/export")
+public void export(HttpServletResponse res) throws IOException {
+    res.setContentType("text/csv");
+    Writer out = res.getWriter();
+    for (Row row : repository.streamAll()) {   // very slow
+        out.write(row.toCsv());
+        out.flush();                           // flush per row
+    }
+    // client timeout at 30s -> next write -> Broken pipe
+}
+
+// Wrong 2: not catching the IOException on write - stack trace as error
+// ServletOutputStream.write(data); -> IOException: Broken pipe (logged as 500)
+
+// Wrong 3: writing after flush() on a response whose client is gone
+out.flush();
+Thread.sleep(1000);
+out.write("more");  // client closed -> Broken pipe
+
+// Wrong 4: thread pool kept busy by slow clients
+// each slow request occupies a worker thread for minutes`,
+    goodCode: `// Fix 1: catch and treat client disconnect as normal
+try {
+    out.write(chunk);
+    out.flush();
+} catch (IOException e) {
+    if (isBrokenPipe(e)) {
+        // client disconnected - log at debug and stop
+        log.debug("client disconnected: {}", e.getMessage());
+        return;
+    }
+    throw e;
+}
+
+private boolean isBrokenPipe(IOException e) {
+    String m = e.getMessage();
+    return m != null && (m.contains("Broken pipe") || m.contains("Connection reset"));
+}
+
+// Fix 2: stream faster and in bigger chunks - don't flush per row
+byte[] buffer = new byte[64 * 1024];
+int n;
+while ((n = in.read(buffer)) != -1) {
+    out.write(buffer, 0, n);
+}
+out.flush();   // single flush at the end
+
+// Fix 3: respect a write timeout (blocking servlet is trickier - set timeouts)
+// Tomcat: server.tomcat.connection-timeout=20s, keep-alive 20s
+// nginx in front: proxy_read_timeout 30s
+
+// Fix 4: for large exports use async + chunked transfer
+// client gets bytes, server writes as fast as possible
+// and stops cleanly when the client is gone
+
+// Fix 5: server-side timeouts to kill slow clients early
+// @Bean
+// public WebServerFactoryCustomizer<TomcatServletWebServerFactory> customizer() {
+//   return factory -> factory.addConnectorCustomizers(conn -> {
+//     conn.setProperty("connectionTimeout", "20000");
+//   });
+// }`,
+    steps: [
+      "Read the stack trace — it points to the write/flush on the response or socket",
+      "Confirm it is a client-side disconnect (browser closed tab, timeout, LB idle_timeout) by checking the time of the request in logs",
+      "Catch IOException around writes and return quietly — do not log a 500 stack trace for client disconnects",
+      "Avoid per-row flush; write in larger chunks and flush once at the end",
+      "Tune server and proxy timeouts to match (Tomcat connectionTimeout, nginx proxy_read_timeout)",
+      "For streaming responses, consider async servlet or reactive types (WebFlux) to free worker threads"
+    ],
+    faqs: [
+      {q: "Is Broken pipe a server bug?", a: "Usually no. The client closed the connection (user navigated away, network drop, proxy timed out). The server tried to write to a closed socket. This is normal under real-world traffic."},
+      {q: "What is the difference between Broken pipe and Connection reset?", a: "Broken pipe = write to a closed socket (EPIPE). Connection reset = read from a socket the peer abruptly reset (ECONNRESET). Both happen on client disconnects; both should be handled the same way."},
+      {q: "Why does it happen only for large responses?", a: "Small responses complete before the client gives up. Large/slow responses hold the connection open until a timeout (browser, nginx, LB) and then the client closes, and the next write fails."},
+      {q: "How do I stop the server from logging these as errors?", a: "Catch the IOException in a filter/interceptor and check the message for Broken pipe or Connection reset. Log at DEBUG, not ERROR. Do not rethrow as 500 — the client is already gone."},
+      {q: "Does Spring Boot log these in the default error handler?", a: "Yes — the dispatcher logs the exception and forwards to /error, which tries to write a 500 to a dead socket. Add an @ControllerAdvice or filter that detects client disconnects and returns early."}
+    ],
+    related: ['java-sqlexception-no-suitable-driver', 'java-ioexception-broken-pipe'],
+    deepDive: [
+      {
+        heading: 'Why Broken pipe means client is gone',
+        blocks: [
+          "A TCP socket has two directions. When the client closes its side (FIN), the server kernel marks the socket half-closed. If the server writes more, the kernel responds with RST and returns EPIPE to the next write.",
+          "In Java, this surfaces as `java.io.IOException: Broken pipe` from `OutputStream.write` or `ServletOutputStream`. The message is your primary clue — check `cause.getMessage()`."
+        ]
+      },
+      {
+        heading: 'Where it commonly happens',
+        blocks: [
+          "Large file/CSV/JSON exports where the client times out before the server finishes. Slow database streams. SSE/WebSocket-ish responses where the browser navigated away.",
+          "Load balancers add idle timeouts: AWS ALB default 60s, nginx proxy_read_timeout 60s. If your response takes longer, the LB closes the connection and the next write fails."
+        ]
+      },
+      {
+        heading: 'Detection and graceful handling',
+        blocks: [
+          "Filter/interceptor: catch IOException, check message contains 'Broken pipe' or 'Connection reset', swallow and return. Mark the request as client-aborted for logging/metrics.",
+          "Avoid per-row flush — flush once after writing the buffer. Chunked transfer encoding sends as data is available; writing in 64KB chunks is faster and reduces idle time."
+        ]
+      },
+      {
+        heading: 'Timeouts: server, proxy, client',
+        blocks: [
+          "Match server and proxy timeouts: Tomcat connectionTimeout (20s), nginx proxy_read_timeout (30s), LB idle timeout (60s). The shortest one wins.",
+          "For long-running exports, consider a background job + download link, or push to S3/blob storage and return a URL — the browser downloads from object storage, not your servlet."
+        ]
+      }
+    ],
+    searchKeywords: ["java ioexception broken pipe", "broken pipe java", "java client disconnected broken pipe", "spring boot broken pipe", "java servlet broken pipe"]
+  },
+  {
+    slug: 'java-sqlexception-no-suitable-driver',
+    title: "Fix Java: java.sql.SQLException: No suitable driver found",
+    exactMessage: `java.sql.SQLException: No suitable driver found for jdbc:mysql://localhost:3306/app`,
+    metaTitle: "Fix Java SQLException: No Suitable Driver Found",
+    metaDescription: "Fix 'No suitable driver found' for JDBC. Check the JDBC URL format, add the driver JAR to the classpath, and let JDBC 4 auto-load the driver.",
+    shortAnswer: "Java 'No suitable driver found' means DriverManager could not find a JDBC driver matching your JDBC URL. Fix the URL format (jdbc:mysql://... not mysql://...), ensure the driver JAR is on the runtime classpath, and rely on JDBC 4 auto-loading (drop the old Class.forName call for modern drivers).",
+    cause: "DriverManager scans registered drivers whose acceptsURL(url) returns true. Two failure modes cause 'No suitable driver': (1) the URL format is wrong (missing jdbc: prefix, missing subprotocol, wrong separators), (2) the driver JAR is not on the runtime classpath (test/compile scope in Maven, missing from fat JAR, not in Docker image). Old code used Class.forName(\"com.mysql.jdbc.Driver\") — modern JDBC 4 drivers auto-register via ServiceLoader when the JAR is present.",
+    badCode: `// Wrong 1: URL without jdbc: prefix
+String url = "mysql://localhost:3306/app";           // invalid
+Connection c = DriverManager.getConnection(url);    // No suitable driver
+
+// Wrong 2: missing subprotocol part
+String url = "jdbc:localhost:3306/app";
+// should be: jdbc:mysql://localhost:3306/app
+
+// Wrong 3: driver JAR missing at runtime (Maven scope test/provided)
+// <scope>provided</scope> -> available in IDE but not packaged
+
+// Wrong 4: relying on Class.forName with wrong class name
+Class.forName("com.mysql.jdbc.Driver");   // old name, does not exist in mysql-connector-j 8+
+// should be: com.mysql.cj.jdbc.Driver
+
+// Wrong 5: fat JAR built without the driver
+// jar tf app.jar | grep mysql  -> empty`,
+    goodCode: `// Fix 1: correct JDBC URL format
+String url = "jdbc:mysql://localhost:3306/app?useSSL=false&serverTimezone=UTC";
+Connection c = DriverManager.getConnection(url, "user", "pass");
+
+// Fix 2: add the driver dependency (Maven)
+// pom.xml
+// <dependency>
+//   <groupId>com.mysql</groupId>
+//   <artifactId>mysql-connector-j</artifactId>
+//   <version>8.4.0</version>
+//   <scope>runtime</scope>
+// </dependency>
+
+// Fix 3: Gradle
+// build.gradle
+// runtimeOnly 'com.mysql:mysql-connector-j:8.4.0'
+
+// Fix 4: JDBC 4 auto-loads drivers from the classpath
+// no need for Class.forName with modern drivers
+// just ensure the JAR is in the runtime classpath
+
+// Fix 5: verify the JAR contains the driver
+// jar tf target/app.jar | grep mysql-connector
+// also check META-INF/services/java.sql.Driver inside the JAR
+
+// Fix 6: Spring Boot - driver is auto-detected from the URL
+// spring.datasource.url=jdbc:mysql://...
+// spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver`,
+    steps: [
+      "Check the JDBC URL — must start with jdbc:<driver>:... (jdbc:mysql, jdbc:postgresql)",
+      "Fix common URL typos: missing jdbc:, missing :// after driver, wrong subprotocol",
+      "Ensure the driver JAR is on the runtime classpath (Maven scope compile/runtime, not test/provided)",
+      "If using a fat JAR, verify the driver is inside: jar tf app.jar | grep mysql",
+      "Modern JDBC 4 drivers auto-load from the classpath — remove old Class.forName unless required",
+      "Check that META-INF/services/java.sql.Driver inside the driver JAR lists the driver class"
+    ],
+    faqs: [
+      {q: "Why do I get 'No suitable driver' but the JAR is on the classpath?", a: "Most likely the URL format is wrong (missing jdbc: or wrong subprotocol). DriverManager calls driver.acceptsURL(url) — if no driver matches, the error is thrown even with drivers registered."},
+      {q: "Do I still need Class.forName(\"com.mysql.cj.jdbc.Driver\")?", a: "For JDBC 4+ drivers and classpath loading, no — ServiceLoader auto-registers. Class.forName is only needed for old drivers or custom classloaders (webapps in some containers)."},
+      {q: "What is the correct MySQL JDBC URL?", a: "jdbc:mysql://host:port/dbname?param=value. PostgreSQL: jdbc:postgresql://host:port/dbname. The jdbc:<subprotocol>: part is what identifies the driver to DriverManager."},
+      {q: "Why does it work in the IDE but fail in the packaged JAR?", a: "The driver dependency is marked test or provided in Maven/Gradle, so it is not packaged. Change to runtime/compile and rebuild. Check jar tf to confirm."},
+      {q: "What is the difference from ClassNotFoundException for the driver?", a: "ClassNotFoundException: the driver class was not found (JAR missing). No suitable driver found: DriverManager had registered drivers but none accepted the URL. Both usually mean URL or classpath issue."}
+    ],
+    related: ['java-classnotfoundexception', 'java-sqlexception-no-suitable-driver'],
+    deepDive: [
+      {
+        heading: 'JDBC URL format: the jdbc:<subprotocol> prefix',
+        blocks: [
+          "DriverManager uses URL subprotocol to select a driver. `jdbc:mysql://...` → MySQL driver; `jdbc:postgresql://...` → PostgreSQL driver. Missing `jdbc:` or wrong subprotocol → No suitable driver found.",
+          "The driver's `acceptsURL(url)` returns true only for the expected prefix. Test with `DriverManager.getDriver(url)` to see which driver matches (throws SQLException if none)."
+        ]
+      },
+      {
+        heading: 'Classpath: scope and packaging',
+        blocks: [
+          "Maven `<scope>provided</scope>` or `<scope>test</scope>` keeps the driver out of the runtime JAR. Use `compile` (default) or `runtime` so it is packaged.",
+          "Fat JAR: `maven-shade-plugin`, `assembly` or Spring Boot `spring-boot-maven-plugin` must include runtime dependencies. Verify with `jar tf target/app.jar | grep -i jdbc`."
+        ]
+      },
+      {
+        heading: 'JDBC 4 auto-loading via ServiceLoader',
+        blocks: [
+          "Modern drivers include `META-INF/services/java.sql.Driver` listing their Driver class. When the JAR is on the classpath, DriverManager loads the driver automatically — no `Class.forName` needed.",
+          "In some containers (Tomcat, JBoss) with parent-last classloading, the service file may not be discovered — that is when `Class.forName(\"com.mysql.cj.jdbc.Driver\")` at startup helps."
+        ]
+      },
+      {
+        heading: 'Spring Boot: driver-class-name is optional',
+        blocks: [
+          "Spring Boot detects the driver from the JDBC URL. If the URL is `jdbc:mysql://...`, Boot picks `com.mysql.cj.jdbc.Driver` automatically when mysql-connector-j is on the classpath.",
+          "If you set `spring.datasource.driver-class-name` explicitly, use the modern class: `com.mysql.cj.jdbc.Driver` (not the old `com.mysql.jdbc.Driver`). The old class was removed in connector/j 8."
+        ]
+      }
+    ],
+    searchKeywords: ["java sql exception no suitable driver found", "jdbc no suitable driver", "mysql jdbc no suitable driver", "jdbc driver classpath", "java sql driver not found"]
+  },
+  {
+    slug: 'java-illegalargumentexception',
+    title: "Fix Java: java.lang.IllegalArgumentException",
+    exactMessage: `Exception in thread "main" java.lang.IllegalArgumentException: Age must be positive`,
+    metaTitle: "Fix Java IllegalArgumentException (Validation)",
+    metaDescription: "Fix java.lang.IllegalArgumentException in Java. Validate inputs at method/constructor entry, use Objects.requireNonNull and clear error messages with real code.",
+    shortAnswer: "Java IllegalArgumentException means a method received an argument that violates its contract — null where not allowed, out of range, wrong format, or a bad enum value. Fix by validating at method/constructor entry (Objects.requireNonNull, range checks) and giving a clear message. Callers should catch and return a 400-style error.",
+    cause: "Methods document valid inputs via Javadoc or annotations. Calling them with invalid values causes IllegalArgumentException. Common triggers: null passed to a method that requires non-null (or the opposite), a negative number for a count, an empty string where non-empty is required, an out-of-range index, or an enum value that does not exist. In libraries like java.time, java.nio, and Spring, this is thrown eagerly with messages that name the offending parameter.",
+    badCode: `// Wrong 1: no validation, invalid data reaches business logic
+public void setAge(int age) {
+    this.age = age;   // negative age accepted -> bugs downstream
+}
+
+// Wrong 2: null passed where non-null expected
+public void send(String to) {
+    if (to.isEmpty()) { ... }  // NPE if to is null, not IAE
+}
+
+// Wrong 3: invalid enum / parse at the boundary
+Color color = Color.valueOf(input);  // IAE if input not RED/GREEN/BLUE
+
+// Wrong 4: out-of-range numeric from input
+int pageSize = Integer.parseInt(param);
+List<T> page = fetch(pageNum, pageSize);  // pageSize=0 -> IAE in repo
+
+// Wrong 5: confusing messages make debugging hard
+if (x < 0) throw new IllegalArgumentException("bad");
+// which parameter? what value? why?`,
+    goodCode: `// Fix 1: validate constructor/method entry with clear messages
+public void setAge(int age) {
+    if (age < 0 || age > 150) {
+        throw new IllegalArgumentException(
+            "age must be between 0 and 150, got: " + age);
+    }
+    this.age = age;
+}
+
+// Fix 2: Objects.requireNonNull for mandatory references
+public User(String email) {
+    this.email = Objects.requireNonNull(email, "email must not be null");
+    if (email.isBlank()) {
+        throw new IllegalArgumentException("email must not be blank");
+    }
+}
+
+// Fix 3: range and format validation
+public List<T> fetch(int page, int size) {
+    if (page < 0) throw new IllegalArgumentException("page >= 0, got " + page);
+    if (size < 1 || size > 200) {
+        throw new IllegalArgumentException("size must be 1..200, got " + size);
+    }
+    return repository.findPage(page, size);
+}
+
+// Fix 4: catch at the boundary and return a 400
+@RestControllerAdvice
+public class ApiErrorHandler {
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> badRequest(IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+            .body(new ApiError("INVALID_INPUT", e.getMessage()));
+    }
+}
+
+// Fix 5: Spring Boot bean validation
+public record CreateUser(
+    @NotBlank String email,
+    @Min(0) @Max(150) int age
+) {}`,
+    steps: [
+      "Read the exception message — it usually names the offending parameter and its value",
+      "Find the call site in the stack trace and check the value passed",
+      "Add validation at the method/constructor entry: range, non-null, non-empty, format",
+      "Use Objects.requireNonNull for references that must not be null",
+      "Throw IllegalArgumentException with a message that includes the parameter name and the bad value",
+      "At API boundaries, catch IAE and return 400 Bad Request instead of a 500"
+    ],
+    faqs: [
+      {q: "What is the difference between IllegalArgumentException and NullPointerException?", a: "IAE means the argument value is invalid (null where allowed but value out of range, or wrong format). NPE means a reference was null where an object was required. Prefer Objects.requireNonNull to throw NPE for mandatory nulls, and IAE for bad values."},
+      {q: "When should I validate inputs?", a: "At the boundary — public method entry, constructor, REST controller. Fail fast so invalid state does not propagate. Validate again in domain methods when cheap (range checks)."},
+      {q: "How do I return a 400 error from a Spring Boot controller?", a: "Handle IllegalArgumentException in an @ExceptionHandler (@ControllerAdvice) and return ResponseEntity.badRequest().body(...). Or use bean validation (@Valid + @NotNull/@Min/@Max) which Spring maps to 400 automatically."},
+      {q: "Is IllegalArgumentException checked or unchecked?", a: "Unchecked (extends RuntimeException). You do not need to declare or catch it. Callers may catch it for API error handling, but the JVM does not force you."},
+      {q: "Can I use it for enum parsing?", a: "Enum.valueOf throws IllegalArgumentException when the name is unknown. Catch it at the boundary and return a 400 with the allowed values. Or write a helper: Color.parse(s) that returns Optional<Color>."}
+    ],
+    related: ['java-numberformatexception', 'java-nullpointerexception'],
+    deepDive: [
+      {
+        heading: 'Validate at the boundary, fail fast',
+        blocks: [
+          "Public method and constructor arguments are the boundary. Validate immediately: null check, range, format. Failing here gives a clear stack trace near the source of the bad value.",
+          "For REST controllers, use Bean Validation (@Valid on the parameter + annotations on the DTO) — Spring returns 400 with the violated field and message automatically."
+        ]
+      },
+      {
+        heading: 'Clear message = faster debugging',
+        blocks: [
+          "Include the parameter name and the bad value: `size must be 1..200, got -5`. That makes logs self-explanatory without opening the code.",
+          "Keep messages stable — tests and API error responses may assert on them. Avoid leaking sensitive values (passwords, tokens) in the message."
+        ]
+      },
+      {
+        heading: 'IAE vs NPE vs custom exceptions',
+        blocks: [
+          "Use IAE for invalid argument values (wrong range, format). Use NPE (or Objects.requireNonNull) for mandatory null references. Use custom exceptions (e.g. UserNotFoundException) for domain-specific errors.",
+          "In API layers, map each exception type to an HTTP status: IAE -> 400, NotFound -> 404, IllegalState -> 409/412, unknown -> 500. A single @ControllerAdvice centralizes this."
+        ]
+      },
+      {
+        heading: 'Records and compact constructors (Java 16+)',
+        blocks: [
+          "Java records support compact constructors for validation: `record User(String email) { public User { if (email == null || email.isBlank()) throw new IllegalArgumentException(\"email\"); } }`.",
+          "This enforces invariants at creation, so the rest of the code can assume valid values. Combine with Bean Validation annotations on record components."
+        ]
+      }
+    ],
+    searchKeywords: ["java illegalargumentexception", "java lang illegalargumentexception", "fix illegalargumentexception", "java argument validation", "illegal argument exception java"]
+  },
+  {
+    slug: 'java-arithmeticexception-divide-by-zero',
+    title: "Fix Java: java.lang.ArithmeticException: / by zero",
+    exactMessage: `Exception in thread "main" java.lang.ArithmeticException: / by zero`,
+    metaTitle: "Fix Java ArithmeticException: / by Zero",
+    metaDescription: "Fix Java ArithmeticException: / by zero. Guard divisors before division, handle zero with defaults, and remember floating-point division does not throw.",
+    shortAnswer: "Java ArithmeticException: / by zero happens when you divide an integer (int, long) or take modulo (%) by zero. Guard the divisor before dividing (if (divisor != 0)), return a default/empty result, or throw a meaningful domain exception. Floating-point division (double, float) returns Infinity/NaN instead of throwing.",
+    cause: "Java integer division and modulo throw ArithmeticException when the divisor is 0. double and float division do not — they produce Infinity, -Infinity or NaN. Common causes: a count or total from a query being 0, user-supplied divisor, a remainder check `n % 0`, or a percent calculation `(part * 100) / total` when total is 0.",
+    badCode: `// Wrong 1: dividing by a runtime value without check
+int avg = total / count;        // ArithmeticException if count == 0
+
+// Wrong 2: percent calculation when total is zero
+double pct = (part * 100) / total;   // int division by zero
+
+// Wrong 3: modulo with zero divisor
+int rem = n % step;             // step == 0 -> ArithmeticException
+
+// Wrong 4: in a loop over empty group counts
+for (Group g : groups) {
+    double mean = g.getSum() / g.getCount();  // count 0 -> exception
+}`,
+    goodCode: `// Fix 1: check divisor before integer division
+int avg = (count == 0) ? 0 : total / count;
+
+// Fix 2: for percentages, guard total and use double for precision
+double pct = (total == 0) ? 0.0 : (part * 100.0) / total;
+
+// Fix 3: floating-point division returns Infinity/NaN (no exception)
+double a = 10.0 / 0.0;         // Infinity
+double b = 0.0 / 0.0;          // NaN
+// check Double.isFinite(a) before using
+
+// Fix 4: skip groups with zero count
+for (Group g : groups) {
+    if (g.getCount() == 0) continue;
+    double mean = (double) g.getSum() / g.getCount();
+}
+
+// Fix 5: domain-meaningful exception when zero is truly invalid
+if (divisor == 0) {
+    throw new IllegalArgumentException("divisor must not be zero");
+}
+
+// Fix 6: use a helper for safe division
+public static int safeDivide(int a, int b, int defaultVal) {
+    return b == 0 ? defaultVal : a / b;
+}`,
+    steps: [
+      "Read the stack trace — it points to the exact / or % expression",
+      "Find the divisor and check how it can be zero at runtime",
+      "Add a zero guard before integer division: if (divisor == 0) return default;",
+      "For percentages/averages, use double and guard the denominator",
+      "Only throw IllegalArgumentException when zero is genuinely invalid input",
+      "For collection groups, skip zero-count elements or use OptionalDouble"
+    ],
+    faqs: [
+      {q: "Why does double division not throw?", a: "IEEE 754 defines division by zero as Infinity, -Infinity, or NaN for floating point. The JVM follows that for double/float. Integer division (int, long) has no representation for Infinity, so it throws ArithmeticException."},
+      {q: "How do I calculate percentages safely?", a: "Convert to double and guard the denominator: `(total == 0) ? 0.0 : (part * 100.0) / total`. Avoid integer arithmetic — it truncates and divides by zero on empty datasets."},
+      {q: "Should I catch ArithmeticException?", a: "Avoid catching it — it usually indicates a logic bug. Guard the divisor instead. In rare cases (custom calculator), a try/catch with fallback is acceptable."},
+      {q: "What about Math.floorDiv and Math.floorMod?", a: "They throw ArithmeticException for zero divisor as well. Same rule: guard before calling. They differ on negative-number behavior, not on divide-by-zero."},
+      {q: "How do I compute average of an empty stream safely?", a: "Use `stream.mapToInt(...).average().orElse(0.0)` — it returns OptionalDouble, empty for no elements, so `orElse` handles the empty case."}
+    ],
+    related: ['java-nullpointerexception', 'java-illegalargumentexception'],
+    deepDive: [
+      {
+        heading: 'Integer vs floating-point division by zero',
+        blocks: [
+          "`int` / `long` division by zero → ArithmeticException. `double` / `float` division by zero → Infinity / -Infinity / NaN (IEEE 754). The JVM does this in the bytecode level — idiv vs ddiv.",
+          "If you need Infinity-like behavior for a calculation, cast to double first: `(double) a / b`. Then check `Double.isFinite(result)` if downstream expects a real number."
+        ]
+      },
+      {
+        heading: 'Percentages and averages: the empty dataset problem',
+        blocks: [
+          "Dashboard code frequently does `(count * 100) / total`. When total is 0 (no rows yet), this throws. Guard with `total == 0 ? 0.0 : (count * 100.0) / total`.",
+          "Streams: `stream.mapToInt(x -> x).average()` returns OptionalDouble — `orElse(0.0)` handles empty. `Collectors.averagingInt` returns 0.0 for empty streams (no exception), which is another reason to prefer it."
+        ]
+      },
+      {
+        heading: 'Modulo and remainder pitfalls',
+        blocks: [
+          "`n % 0` also throws ArithmeticException. In loops with a step variable (page size, batch size), validate step > 0 before iterating.",
+          "For cyclic indexing `(i + 1) % size`, an empty list with size 0 throws. If size can be 0, short-circuit the loop or return early."
+        ]
+      },
+      {
+        heading: 'Safe division helpers and domain exceptions',
+        blocks: [
+          "For numeric utility code, a helper `safeDivide(a, b, defaultVal)` keeps call sites clean and makes the fallback explicit.",
+          "When zero is truly invalid input (an API parameter like pageSize or divisor), throw IllegalArgumentException with a clear message — the caller can return 400."
+        ]
+      }
+    ],
+    searchKeywords: ["java arithmeticexception division by zero", "java / by zero", "java divide by zero exception", "fix arithmetic exception java", "java integer division by zero"]
   }
 
 ];

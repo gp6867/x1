@@ -247,6 +247,11 @@ const ROUTE_MAP = {
   '/java-errors/java-stackoverflowerror': '/java-errors/java-stackoverflowerror',
   '/java-errors/java-inputmismatchexception': '/java-errors/java-inputmismatchexception',
   '/java-errors/java-filenotfoundexception': '/java-errors/java-filenotfoundexception',
+  '/java-errors/java-unsupportedclassversionerror': '/java-errors/java-unsupportedclassversionerror',
+  '/java-errors/java-ioexception-broken-pipe': '/java-errors/java-ioexception-broken-pipe',
+  '/java-errors/java-sqlexception-no-suitable-driver': '/java-errors/java-sqlexception-no-suitable-driver',
+  '/java-errors/java-illegalargumentexception': '/java-errors/java-illegalargumentexception',
+  '/java-errors/java-arithmeticexception-divide-by-zero': '/java-errors/java-arithmeticexception-divide-by-zero',
 };
 
 const PORT = 4173;
