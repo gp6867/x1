@@ -210,6 +210,11 @@ const ROUTE_MAP = {
   '/php-errors/php-fatal-error-call-to-a-member-function-on-null': '/php-errors/php-fatal-error-call-to-a-member-function-on-null',
   '/php-errors/php-warning-trying-to-access-array-offset-on-null': '/php-errors/php-warning-trying-to-access-array-offset-on-null',
   '/php-errors/php-warning-call-user-func-invalid-callback': '/php-errors/php-warning-call-user-func-invalid-callback',
+  '/php-errors/php-fatal-error-using-this-when-not-in-object-context': '/php-errors/php-fatal-error-using-this-when-not-in-object-context',
+  '/php-errors/php-warning-foreach-argument-must-be-of-type-array': '/php-errors/php-warning-foreach-argument-must-be-of-type-array',
+  '/php-errors/php-warning-move-uploaded-file-failed-to-open-stream': '/php-errors/php-warning-move-uploaded-file-failed-to-open-stream',
+  '/php-errors/php-fatal-error-call-to-undefined-method': '/php-errors/php-fatal-error-call-to-undefined-method',
+  '/php-errors/php-pdoexception-sqlstate-hy000-no-connection': '/php-errors/php-pdoexception-sqlstate-hy000-no-connection',
 };
 
 const PORT = 4173;

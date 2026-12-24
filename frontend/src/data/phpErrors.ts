@@ -1413,6 +1413,594 @@ call_user_func(['Utils', 'slugify'], 'Hello');`,
       }
     ],
     searchKeywords: ["php call_user_func expects parameter 1 to be a valid callback", "invalid callback php", "php array_map invalid callback", "wordpress invalid callback", "php is_callable"]
+  },
+  {
+    slug: 'php-fatal-error-using-this-when-not-in-object-context',
+    title: "Fix PHP: Fatal error: Using $this when not in object context",
+    exactMessage: "Fatal error: Uncaught Error: Using $this when not in object context in /var/www/html/class-helper.php on line 24",
+    metaTitle: "Fix PHP Using $this When Not in Object Context",
+    metaDescription: "Fix PHP 'Using $this when not in object context'. Stop calling $this in static methods, outside classes or unbound closures with real code fixes.",
+    shortAnswer: "PHP 'Using $this when not in object context' means you used $this inside a static method, a standalone function, or a closure that is not bound to an object. $this only exists inside non-static methods of a class instance. Fix by removing static from the method, using self:: for static members, or passing the needed object/value as a parameter or use ($var).",
+    cause: "In PHP, $this is a reference to the current object instance. It exists only inside an instantiated class — non-static methods and closures created inside an object method. Calling $this inside a static method (where there is no instance), outside any class, or inside a closure marked static function() (or a plain function) throws this fatal error. In WordPress, it commonly happens when a plugin registers a callback like add_action('init', 'my_method') instead of [$this, 'my_method'], or when a closure uses $this without capturing the object.",
+    badCode: `<?php
+// Wrong 1: $this inside a static method
+class Mailer {
+    private $from = 'no-reply@example.com';
+    public static function send($to) {
+        // $this does not exist in static context
+        $headers = 'From: ' . $this->from;
+    }
+}
+Mailer::send('a@x.com');
+// Fatal error: Using $this when not in object context
+
+// Wrong 2: $this outside a class
+function helper() {
+    return $this->name;
+}
+// Fatal error: Using $this when not in object context
+
+// Wrong 3: static closure using $this
+class Plugin {
+    public function register() {
+        add_action('init', static function() {
+            $this->init();  // static closure has no $this
+        });
+    }
+}
+
+// Wrong 4: WordPress callback passed as plain string
+add_action('init', 'my_init');  // global function, no $this inside`,
+    goodCode: `<?php
+// Fix 1: make the method non-static and instantiate
+class Mailer {
+    private $from = 'no-reply@example.com';
+    public function send($to) {
+        $headers = 'From: ' . $this->from;
+    }
+}
+$mailer = new Mailer();
+$mailer->send('a@x.com');
+
+// Fix 2: for truly static logic, use static properties and self::
+class Mailer {
+    private static $from = 'no-reply@example.com';
+    public static function send($to) {
+        $headers = 'From: ' . self::$from;
+    }
+}
+Mailer::send('a@x.com');
+
+// Fix 3: closure bound to the object - remove static
+class Plugin {
+    public function register() {
+        add_action('init', function() {
+            $this->init();  // $this is bound (PHP 5.4+)
+        });
+    }
+}
+
+// Fix 4: WordPress class hook - use [$this, 'method']
+class Plugin {
+    public function __construct() {
+        add_action('init', [$this, 'init']);
+    }
+    public function init() {}
+}
+
+// Fix 5: pass the value instead of $this when outside class
+function helper($config) {
+    return $config['name'];
+}`,
+    steps: [
+      "Read the error — it names the file and line where $this was used",
+      "Check whether that line is inside a static method, a standalone function, or a static closure",
+      "If the method does not need an instance, replace $this->prop with self::$prop and declare the property static",
+      "If the method needs instance state, remove the static keyword and call it on an object instance",
+      "For WordPress hooks inside a class, pass [$this, 'methodName'] instead of a global function name",
+      "For closures inside a method, remove the static keyword or capture needed variables with use ($var)"
+    ],
+    faqs: [
+      {q: "Why can't I use $this inside a static method?", a: "A static method belongs to the class, not to an object instance. There is no object for $this to point to. Use self:: for static properties/methods instead."},
+      {q: "Are closures inside a class automatically bound to $this?", a: "Yes, in PHP 5.4+ a closure created inside a non-static method is bound to $this automatically. Do not add the static keyword to the closure if you need $this — static closures are unbound."},
+      {q: "How do I fix this in WordPress plugins?", a: "Use [$this, 'method_name'] as the callback: add_action('init', [$this, 'init']); Do not pass 'my_method' as a global function string unless it is actually a global function."},
+      {q: "What is the difference from 'Call to a member function on null'?", a: "Using $this when not in object context means there is no instance at all (static context). Member function on null means there is a variable that should hold an object but holds null. Different causes."},
+      {q: "Does PHP 7.4+ arrow functions bind $this?", a: "Yes — fn() => $this->x automatically captures $this from the enclosing method (non-static). You cannot use an arrow function in a static method to access $this — there is no instance."}
+    ],
+    related: ['php-fatal-error-call-to-a-member-function-on-null', 'php-fatal-error-call-to-undefined-method'],
+    deepDive: [
+      {
+        heading: 'Static context vs instance context',
+        blocks: [
+          "Inside a non-static method: $this is the instance, self:: refers to the class. Inside a static method: there is no $this, only self:: and static::. Calling $this in static context throws this fatal error.",
+          "Quick check: does the method body use instance properties ($this->prop)? If yes, the method must not be static. If it only uses constants and static properties, make it static and use self::."
+        ]
+      },
+      {
+        heading: 'WordPress: the string callback mistake',
+        blocks: [
+          "When you write add_action('init', 'my_handler'), WordPress calls my_handler() as a global function. If my_handler is actually a method of a class, it is not found — or worse, it uses $this and fails with this error.",
+          "Right way inside a class: add_action('init', [$this, 'my_handler']); — WordPress calls the method on the instance, so $this is available."
+        ]
+      },
+      {
+        heading: 'Closures and the static keyword',
+        blocks: [
+          "A closure created inside a method inherits $this by default. Adding static before function makes it unbound — $this is not available. That is useful when the closure should not keep the object alive, but breaks code that uses $this.",
+          "Fix: remove static from the closure, or capture only the needed values: $name = $this->name; add_action('init', function() use ($name) { ... });"
+        ]
+      },
+      {
+        heading: 'PHP 8.1+ first-class callables and self::',
+        blocks: [
+          "In PHP 8.1+, self::method(...) creates a closure for a static method. $this->method(...) creates a closure bound to the instance. Both can be passed to array_map, add_action, etc.",
+          "If you see this error on newer PHP with callable syntax, check that the method is static when using Class::method(...) and non-static when using $obj->method(...)."
+        ]
+      }
+    ],
+    searchKeywords: ["php using this when not in object context", "fatal error using this", "using this php static", "php this object context", "wordpress this when not in object context"]
+  },
+  {
+    slug: 'php-warning-foreach-argument-must-be-of-type-array',
+    title: "Fix PHP: Warning: foreach() argument must be of type array|object",
+    exactMessage: "Warning: foreach() argument must be of type array|object, string given in /var/www/html/index.php on line 15",
+    metaTitle: "Fix PHP foreach() Argument Must Be of Type Array|Object",
+    metaDescription: "Fix PHP 'foreach() argument must be of type array|object'. Check for null or false from json_decode, DB queries and APIs, and cast or validate before loop.",
+    shortAnswer: "PHP 'foreach() argument must be of type array|object' means the variable you are looping over is not an array or object — it is null, false, a string, or a number. This happens when json_decode fails, a database query returns no rows, or an API returns an unexpected shape. Fix by checking is_array($var) || is_iterable($var) before the loop, casting with (array) $var, or defaulting to [].",
+    cause: "foreach expects an array or an object implementing Traversable. In PHP 7, passing null/false/string gave 'Invalid argument supplied for foreach()'. In PHP 8, the message is more specific: 'foreach() argument must be of type array|object, string given'. The usual cause is a value that should be an array but is not: json_decode of invalid JSON returns null, a database fetch returns false when there are no rows, a function returns null on error, or a string is passed by mistake.",
+    badCode: `<?php
+// Wrong 1: json_decode returned null (invalid JSON)
+$items = json_decode($json, true);
+foreach ($items as $item) {
+    echo $item['name'];
+}
+// Warning: foreach() argument must be of type array|object, null given
+
+// Wrong 2: database query returned false (no rows)
+$rows = $mysqli->query('SELECT * FROM users');
+foreach ($rows as $row) {
+    // mysqli_result is Traversable only if query succeeded
+}
+
+// Wrong 3: string instead of array
+$tags = 'php,mysql,api';
+foreach ($tags as $tag) {
+    echo $tag;
+}
+// Warning: foreach() argument must be of type array|object, string given
+
+// Wrong 4: API returned a single object instead of array
+$users = get_api_users();  // returns null on error
+foreach ($users as $user) {}`,
+    goodCode: `<?php
+// Fix 1: guard before foreach
+if (is_array($items) || $items instanceof Traversable) {
+    foreach ($items as $item) {
+        echo $item['name'];
+    }
+}
+
+// Fix 2: default to empty array with null coalescing
+$items = json_decode($json, true) ?? [];
+foreach ($items as $item) {
+    echo $item['name'];
+}
+
+// Fix 3: cast string to array or split it
+$tags = 'php,mysql,api';
+$tagsArray = explode(',', $tags);
+foreach ($tagsArray as $tag) {
+    echo $tag;
+}
+
+// Fix 4: database rows - check the result first
+$result = $mysqli->query('SELECT * FROM users');
+if ($result instanceof mysqli_result) {
+    while ($row = $result->fetch_assoc()) {
+        echo $row['name'];
+    }
+}
+
+// Fix 5: PDO fetchAll always returns an array
+$rows = $stmt->fetchAll(PDO::FETCH_ASSOC);  // [] when no rows
+foreach ($rows as $row) {
+    echo $row['name'];
+}
+
+// Fix 6: cast when the shape might be a single object
+$items = (array) $items;
+foreach ($items as $item) { }`,
+    steps: [
+      "Read the warning — it names the type given (null, string, bool, int) and the line",
+      "Add var_dump($variable) before the foreach to see what the value actually is",
+      "If it comes from json_decode, check json_last_error() or default with ?? []",
+      "If it comes from a DB query, check the result before looping (fetchAll returns array, query returns false on error)",
+      "If it is a string, explode() or split it into an array first",
+      "Guard with is_array($var) || $var instanceof Traversable before the loop"
+    ],
+    faqs: [
+      {q: "What is the difference from 'Invalid argument supplied for foreach()'?", a: "Same issue, older message. PHP 7 emitted 'Invalid argument supplied for foreach()' for null/false/string. PHP 8 gives 'foreach() argument must be of type array|object, <type> given' — more specific about the actual type."},
+      {q: "Why does json_decode return null?", a: "The JSON string is invalid (syntax error), empty, or the JSON literal is null. Check json_last_error() after decode. Also pass true as the second argument to get an associative array."},
+      {q: "How do I know if a value is iterable?", a: "is_iterable($var) returns true for arrays and Traversable objects (Generators, ArrayIterator, PDOStatement). Use it in the guard: if (is_iterable($var)) { foreach ... }."},
+      {q: "Does (array) $string turn it into an array of characters?", a: "No — (array) 'abc' becomes ['abc'] (a single-element array containing the whole string), not ['a','b','c']. To split by characters, use str_split() or explode() for delimiters."},
+      {q: "What if my API returns a single object instead of an array?", a: "Wrap it in an array: $items = is_array($items) ? $items : [$items]. Then foreach works. Or handle single vs list explicitly in the API client."}
+    ],
+    related: ['php-warning-trying-to-access-array-offset-on-null', 'php-fatal-error-allowed-memory-size-exhausted'],
+    deepDive: [
+      {
+        heading: 'is_array vs is_iterable',
+        blocks: [
+          "is_array() only accepts arrays. is_iterable() accepts arrays and any Traversable object — Generators, ArrayObject, PDOStatement, ArrayIterator. Use is_iterable() in the guard if the value could be a Traversable.",
+          "PHP 7.1+ has is_iterable(). For older PHP, use is_array($x) || $x instanceof Traversable."
+        ]
+      },
+      {
+        heading: 'json_decode and the null trap',
+        blocks: [
+          "json_decode('invalid', true) returns null. json_decode('null', true) also returns null — that is valid JSON. Always check json_last_error() !== JSON_ERROR_NONE to distinguish invalid from a valid null.",
+          "Default with ?? [] only helps if null is not a valid result. If the API can return null legitimately, handle it explicitly: if ($data === null) { ... } else { foreach ... }."
+        ]
+      },
+      {
+        heading: 'Database results: false vs array',
+        blocks: [
+          "mysqli::query returns false on SQL error, mysqli_result on success. The result is Traversable — foreach ($result as $row) works. If query failed, foreach(false) warns.",
+          "PDO::query returns PDOStatement (Traversable) on success, or throws an exception if PDO::ERRMODE_EXCEPTION is set. PDO::fetchAll returns an array (empty if no rows). No false in exception mode."
+        ]
+      },
+      {
+        heading: 'API response shape: single object vs list',
+        blocks: [
+          "An API might return { id: 1, name: 'A' } for a single item or [ { id: 1 } ] for a list. If you foreach the object (associative array in PHP), you iterate values, not items — usually wrong.",
+          "Normalize: if the response is an object with a data field, use $res['data']; if it can be single or list, wrap: is_array($res) && isset($res[0]) ? $res : [$res]. Document the shape."
+        ]
+      }
+    ],
+    searchKeywords: ["php foreach argument must be of type array", "foreach argument must be of type array|object", "php invalid argument supplied for foreach", "php foreach null", "php foreach string warning"]
+  },
+  {
+    slug: 'php-warning-move-uploaded-file-failed-to-open-stream',
+    title: "Fix PHP: Warning: move_uploaded_file(): Failed to open stream",
+    exactMessage: "Warning: move_uploaded_file(/var/www/html/uploads/photo.jpg): Failed to open stream: Permission denied in /var/www/html/upload.php on line 18",
+    metaTitle: "Fix PHP move_uploaded_file(): Failed to Open Stream",
+    metaDescription: "Fix PHP 'move_uploaded_file(): Failed to open stream'. Check directory permissions, upload_tmp_dir, $_FILES error codes and open_basedir with real commands.",
+    shortAnswer: "PHP 'move_uploaded_file(): Failed to open stream' means PHP could not write the uploaded file to the destination path. The usual causes are a missing destination directory, wrong permissions on the uploads folder (needs write access for the web server user), a wrong tmp directory, or $_FILES['file']['error'] showing the upload already failed before move. Fix permissions, create the folder, and check the error code first.",
+    cause: "move_uploaded_file($tmp, $dest) moves the file from PHP's upload tmp directory to your target path. It fails if: the destination directory does not exist, the web server user (www-data/apache/nginx) does not have write permission on it, open_basedir blocks the path, upload_tmp_dir is not writable, or the upload itself failed ($_FILES['file']['error'] is not UPLOAD_ERR_OK — e.g. file too large, partial upload, no file). The warning names the destination path and the reason (Permission denied, No such file or directory).",
+    badCode: `<?php
+// Wrong 1: uploads folder does not exist or not writable
+$dest = '/var/www/html/uploads/' . $_FILES['photo']['name'];
+move_uploaded_file($_FILES['photo']['tmp_name'], $dest);
+// Warning: move_uploaded_file(...): Failed to open stream: Permission denied
+
+// Wrong 2: upload error ignored
+if ($_FILES['photo']) {
+    move_uploaded_file($_FILES['photo']['tmp_name'], 'uploads/photo.jpg');
+    // if upload failed (too big), tmp_name is empty -> warning
+}
+
+// Wrong 3: relative path from wrong CWD
+move_uploaded_file($tmp, 'uploads/photo.jpg');
+// CWD is not public/ -> tries to write to a missing folder
+
+// Wrong 4: folder permissions 755 owned by root
+// www-data cannot write -> Permission denied
+
+// Wrong 5: open_basedir restricts uploads
+// php.ini: open_basedir = /var/www/html/public
+// destination /var/www/html/storage -> blocked`,
+    goodCode: `<?php
+// Fix 1: validate the upload error first
+if (!isset($_FILES['photo']) || $_FILES['photo']['error'] !== UPLOAD_ERR_OK) {
+    $code = $_FILES['photo']['error'] ?? 'no file';
+    throw new RuntimeException('Upload failed, code: ' . $code);
+}
+
+// Fix 2: absolute destination path
+$uploadDir = __DIR__ . '/uploads/';
+if (!is_dir($uploadDir)) {
+    mkdir($uploadDir, 0755, true);
+}
+$dest = $uploadDir . basename($_FILES['photo']['name']);
+
+// Fix 3: check writability before moving
+if (!is_writable($uploadDir)) {
+    throw new RuntimeException('Uploads dir is not writable');
+}
+
+if (!move_uploaded_file($_FILES['photo']['tmp_name'], $dest)) {
+    throw new RuntimeException('move_uploaded_file failed');
+}
+
+// Fix 4: set permissions on the uploads dir (Linux)
+// $ sudo chown www-data:www-data /var/www/html/uploads
+// $ sudo chmod 775 /var/www/html/uploads
+
+// Fix 5: check php.ini settings
+// upload_max_filesize = 20M
+// post_max_size = 25M
+// upload_tmp_dir = /tmp (must be writable)
+// file_uploads = On
+
+// Fix 6: WordPress - use wp_handle_upload
+// require_once ABSPATH . 'wp-admin/includes/file.php';
+// $overrides = ['test_form' => false];
+// $movefile = wp_handle_upload($_FILES['photo'], $overrides);
+// if (!empty($movefile['error'])) { echo $movefile['error']; }`,
+    steps: [
+      "Read the warning — it names the destination path and the reason (Permission denied / No such file or directory)",
+      "Check the destination directory exists: ls -ld /path/to/uploads",
+      "Fix permissions: the web server user must be able to write — chown www-data:www-data uploads && chmod 775 uploads",
+      "Validate $_FILES['file']['error'] === UPLOAD_ERR_OK before calling move_uploaded_file",
+      "Use an absolute path with __DIR__ instead of a relative path",
+      "Check php.ini: file_uploads=On, upload_max_filesize, post_max_size, upload_tmp_dir writable, open_basedir allows the path"
+    ],
+    faqs: [
+      {q: "What permissions do I need on the uploads folder?", a: "The web server user (www-data on Debian/Ubuntu, apache on RHEL, nginx on some setups) needs write permission. Typically chown www-data:www-data uploads && chmod 775 uploads. Do not use 777 — it is a security risk."},
+      {q: "What are the $_FILES error codes?", a: "UPLOAD_ERR_OK (0) success. UPLOAD_ERR_INI_SIZE (1) exceeds upload_max_filesize. UPLOAD_ERR_FORM_SIZE (2) exceeds MAX_FILE_SIZE. UPLOAD_ERR_PARTIAL (3) partial upload. UPLOAD_ERR_NO_FILE (4) no file. UPLOAD_ERR_NO_TMP_DIR (6) missing tmp dir. UPLOAD_ERR_CANT_WRITE (7) write failed."},
+      {q: "Why does it say 'No such file or directory'?", a: "The destination folder does not exist. Create it with mkdir($dir, 0755, true) before move_uploaded_file, or create it manually on the server. Also check the relative path — use __DIR__ to anchor."},
+      {q: "How do I fix this in WordPress?", a: "Use wp_handle_upload() instead of move_uploaded_file directly — it handles permissions, validation, and uploads dir. Or check wp-content/uploads permissions and ownership (www-data)."},
+      {q: "Why is open_basedir causing this?", a: "open_basedir restricts which paths PHP can access. If the destination is outside the allowed directories, move_uploaded_file fails. Check ini_get('open_basedir') and move the destination inside an allowed path."}
+    ],
+    related: ['php-failed-to-open-stream-no-such-file', 'php-headers-already-sent'],
+    deepDive: [
+      {
+        heading: 'The upload lifecycle and $_FILES error codes',
+        blocks: [
+          "PHP receives the upload into upload_tmp_dir (default /tmp). $_FILES['file']['tmp_name'] is the temporary path. move_uploaded_file() moves it to the destination.",
+          "Before that, check $_FILES['file']['error'] === UPLOAD_ERR_OK (0). If the file was too large (code 1), partial (3), or missing (4), tmp_name is empty or invalid — move_uploaded_file fails with 'Failed to open stream'."
+        ]
+      },
+      {
+        heading: 'Folder permissions on Linux: www-data',
+        blocks: [
+          "The web server runs as www-data (Debian/Ubuntu), apache (RHEL), or nginx. The uploads directory must be writable by that user. chown www-data:www-data uploads and chmod 775 uploads.",
+          "Never chmod 777 on uploads — it lets any user write files. If multiple processes need access, use group ownership and chmod 775."
+        ]
+      },
+      {
+        heading: 'php.ini limits: upload_max_filesize and post_max_size',
+        blocks: [
+          "upload_max_filesize controls the maximum file size for a single upload. post_max_size controls the total POST body (files + fields). If the file exceeds either, the upload fails with error code 1 or 2.",
+          "Also check upload_tmp_dir is set to a writable directory (usually /tmp), file_uploads = On, and open_basedir allows both the tmp dir and the destination."
+        ]
+      },
+      {
+        heading: 'WordPress uploads: wp_handle_upload',
+        blocks: [
+          "WordPress has its own upload system that handles permissions, file type validation, and the uploads directory (wp-content/uploads/YYYY/MM/). Do not call move_uploaded_file directly in WP code.",
+          "Use wp_handle_upload($_FILES['file'], ['test_form' => false]) — it returns ['file' => path, 'url' => url] or ['error' => message]. Check the error key before using the file."
+        ]
+      }
+    ],
+    searchKeywords: ["php move_uploaded_file failed to open stream", "move_uploaded_file permission denied", "php file upload permission error", "php move_uploaded_file warning", "wordpress upload failed to open stream"]
+  },
+  {
+    slug: 'php-fatal-error-call-to-undefined-method',
+    title: "Fix PHP: Fatal error: Call to undefined method Class::method()",
+    exactMessage: "Fatal error: Uncaught Error: Call to undefined method User::findByEmail() in /var/www/html/index.php on line 20",
+    metaTitle: "Fix PHP Fatal Error: Call to Undefined Method",
+    metaDescription: "Fix PHP 'Call to undefined method'. Check the method name spelling, visibility, trait inclusion, wrong class type and __call magic with real code fixes.",
+    shortAnswer: "PHP 'Call to undefined method Class::method()' means the object does not have the method you called — a typo in the method name, the method is private/protected, a trait was not included, or the variable is an instance of a different class than you expected. Fix the spelling, change visibility to public, use the trait, or check the object type with instanceof.",
+    cause: "When you call $obj->method(), PHP looks up the method in the object's class and its parent classes (and used traits). If no matching public method exists, it throws this fatal error. Common causes: method name typo (findByEmail vs findByemail — method names are case-insensitive in PHP, but spelling must match), calling a protected/private method from outside the class, a trait with the method was not used, the variable is a different class (e.g. stdClass or a parent) than expected, or a method was removed/renamed in a dependency upgrade.",
+    badCode: `<?php
+// Wrong 1: method name typo
+$user = new User();
+$user->findByEmial('a@x.com');
+// Fatal error: Call to undefined method User::findByEmial()
+
+// Wrong 2: protected/private method called from outside
+class User {
+    protected function findByEmail($email) {}
+}
+$user = new User();
+$user->findByEmail('a@x.com');
+// Fatal error: Call to undefined method User::findByEmail()
+// (protected is not visible from outside)
+
+// Wrong 3: trait not used
+trait Findable {
+    public function findByEmail($email) {}
+}
+class User {}  // forgot: use Findable;
+$user = new User();
+$user->findByEmail('a@x.com');
+
+// Wrong 4: wrong object type (stdClass from json_decode)
+$user = json_decode($json);  // stdClass
+$user->findByEmail('a@x.com');
+// Call to undefined method stdClass::findByEmail()`,
+    goodCode: `<?php
+// Fix 1: correct the method name
+$user->findByEmail('a@x.com');
+
+// Fix 2: make the method public (or call it from within the class)
+class User {
+    public function findByEmail($email) {}
+}
+$user = new User();
+$user->findByEmail('a@x.com');
+
+// Fix 3: use the trait in the class
+trait Findable {
+    public function findByEmail($email) {}
+}
+class User {
+    use Findable;
+}
+$user = new User();
+$user->findByEmail('a@x.com');
+
+// Fix 4: check the object type before calling
+$obj = json_decode($json);
+if ($obj instanceof User) {
+    $obj->findByEmail('a@x.com');
+}
+
+// Fix 5: check with method_exists
+if (method_exists($user, 'findByEmail')) {
+    $user->findByEmail('a@x.com');
+}
+
+// Fix 6: if the class supports dynamic calls, implement __call
+class User {
+    public function __call($name, $args) {
+        throw new BadMethodCallException('Undefined method: ' . $name);
+    }
+}`,
+    steps: [
+      "Read the error — it names the exact class and method that was called",
+      "Check the method name spelling in the class — method_exists($obj, 'method') confirms",
+      "Check the method visibility — protected/private methods are not callable from outside the class",
+      "If the method is in a trait, verify the class uses it: use MyTrait;",
+      "var_dump(get_class($obj)) to confirm the object is the class you expect (not stdClass or a parent)",
+      "If the method is dynamic (from __call), implement __call to handle or throw a clearer error"
+    ],
+    faqs: [
+      {q: "Are PHP method names case-insensitive?", a: "Yes — findByEmail and findByemail are the same method. But the spelling must match; a typo like findByEmial is a different name and throws undefined method."},
+      {q: "Why can't I call a protected method from outside?", a: "Protected methods are visible only inside the class and its subclasses. From outside, PHP treats them as non-existent -> undefined method. Make it public or add a public wrapper method."},
+      {q: "What is the difference from 'Class not found'?", a: "Class not found means the class itself was not loaded (autoload/namespace/case). Call to undefined method means the class is loaded but does not have that method. Check the method name or the class version."},
+      {q: "How do I call a method on an object from json_decode?", a: "json_decode returns stdClass (without true) or an associative array (with true). stdClass has no application methods. Use a DTO/hydrator: $user = User::fromArray($data) then call methods."},
+      {q: "What is __call?", a: "__call($name, $args) is a magic method invoked when an undefined method is called. Implement it to handle dynamic methods or throw a clear BadMethodCallException with the method name."}
+    ],
+    related: ['php-fatal-error-class-not-found', 'php-warning-call-user-func-invalid-callback'],
+    deepDive: [
+      {
+        heading: 'Method visibility: public vs protected vs private',
+        blocks: [
+          "public: callable from anywhere. protected: inside the class and subclasses. private: only inside the class itself. Calling a protected/private method from outside gives 'Call to undefined method' — PHP does not reveal the method exists.",
+          "Use ReflectionMethod to inspect: $m = new ReflectionMethod($obj, 'findByEmail'); $m->isPublic(). Or use an IDE — PhpStorm/Intelephense flag private method calls."
+        ]
+      },
+      {
+        heading: 'Traits: use TraitName inside the class',
+        blocks: [
+          "A trait is not a class — its methods are not available unless the class includes it with use TraitName;. Forgetting the use statement makes the methods undefined.",
+          "Traits can have conflicts if two traits define the same method — PHP requires insteadof or as to resolve. The error message would say 'Trait method has not been applied' in that case."
+        ]
+      },
+      {
+        heading: 'The stdClass trap from json_decode',
+        blocks: [
+          "json_decode($json) returns stdClass — a generic object with properties, no methods. $obj->findByEmail() on stdClass throws undefined method. json_decode($json, true) returns an associative array.",
+          "For real objects, use a hydrator/DTO: class User { public static function fromArray(array $data): self { ... } }. Then $user = User::fromArray(json_decode($json, true)); $user->findByEmail(...)."
+        ]
+      },
+      {
+        heading: 'Debugging with get_class and method_exists',
+        blocks: [
+          "var_dump(get_class($obj)) prints the actual class — often a surprise (parent class, stdClass, proxy). Compare with the class you expected.",
+          "method_exists($obj, 'findByEmail') returns true/false. For dynamic methods via __call, use is_callable([$obj, 'findByEmail']) — it returns true if __call is implemented."
+        ]
+      }
+    ],
+    searchKeywords: ["php call to undefined method", "call to undefined method php", "php undefined method error", "php method not found", "php undefined method fix"]
+  },
+  {
+    slug: 'php-pdoexception-sqlstate-hy000-no-connection',
+    title: "Fix PHP: PDOException: SQLSTATE[HY000] [2002] No such file or directory",
+    exactMessage: "Fatal error: Uncaught PDOException: SQLSTATE[HY000] [2002] No such file or directory in /var/www/html/db.php on line 8",
+    metaTitle: "Fix PHP PDOException SQLSTATE[HY000] [2002]",
+    metaDescription: "Fix PHP PDOException SQLSTATE[HY000] [2002] No such file or directory. Use 127.0.0.1 instead of localhost, specify unix_socket and start MySQL with real fixes.",
+    shortAnswer: "PHP PDOException SQLSTATE[HY000] [2002] means PDO could not connect to the MySQL server. The common cause: using host=localhost makes PDO use a Unix socket at a path MySQL is not listening on (or MySQL is not running). Fix by using host=127.0.0.1 (forces TCP), specifying the right unix_socket path, or starting the MySQL service.",
+    cause: "PDO's MySQL driver treats host=localhost specially — it uses the Unix socket file (default /var/run/mysqld/mysqld.sock or /tmp/mysql.sock) instead of TCP. If MySQL is listening on a different socket path, is not running, or runs in Docker/another container, PDO fails with [2002] No such file or directory. Using host=127.0.0.1 forces TCP (port 3306) — which works when MySQL listens on TCP. Other causes: wrong port, MySQL not started, Docker container not reachable at localhost, or socket path mismatch (MAMP/XAMPP).",
+    badCode: `<?php
+// Wrong 1: localhost uses the Unix socket — mismatch or MySQL down
+$dsn = 'mysql:host=localhost;dbname=app';
+$pdo = new PDO($dsn, 'root', '');
+// PDOException: SQLSTATE[HY000] [2002] No such file or directory
+
+// Wrong 2: socket path in php.ini differs from MySQL's socket
+// pdo_mysql.default_socket = /tmp/mysql.sock
+// but MySQL listens on /var/run/mysqld/mysqld.sock
+
+// Wrong 3: MySQL service not running
+// $ sudo systemctl status mysql  -> inactive (dead)
+
+// Wrong 4: Docker — MySQL in container, app on host using localhost
+// MySQL is at 127.0.0.1:3306 on the host only if port is mapped
+// otherwise No such file or directory / Connection refused
+
+// Wrong 5: wrong port
+$dsn = 'mysql:host=127.0.0.1;port=3307;dbname=app';  // MySQL on 3306`,
+    goodCode: `<?php
+// Fix 1: use 127.0.0.1 to force TCP (port 3306)
+$dsn = 'mysql:host=127.0.0.1;port=3306;dbname=app;charset=utf8mb4';
+$pdo = new PDO($dsn, 'root', 'pass', [
+    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+]);
+
+// Fix 2: or specify the correct Unix socket path explicitly
+$dsn = 'mysql:unix_socket=/var/run/mysqld/mysqld.sock;dbname=app';
+$pdo = new PDO($dsn, 'root', 'pass');
+
+// Find the actual socket MySQL uses:
+// $ mysql -e "SHOW VARIABLES LIKE 'socket';"
+// or: $ sudo ss -tlnp | grep mysql
+
+// Fix 3: start MySQL if it is not running
+// $ sudo systemctl start mysql
+// $ sudo systemctl status mysql
+
+// Fix 4: Docker — use the service name
+// $dsn = 'mysql:host=mysql-db;port=3306;dbname=app';
+
+// Fix 5: check the port
+// $ sudo ss -tlnp | grep 3306
+
+// Fix 6: catch the exception to log the real DSN
+try {
+    $pdo = new PDO($dsn, $user, $pass);
+} catch (PDOException $e) {
+    error_log('DB connect failed: ' . $e->getMessage());
+    throw $e;
+}`,
+    steps: [
+      "Read the error — SQLSTATE[HY000] [2002] means PDO could not reach MySQL at all",
+      "Check if MySQL is running: sudo systemctl status mysql (or mariadb)",
+      "Replace host=localhost with host=127.0.0.1 in the DSN to force TCP",
+      "If TCP does not work, find the actual socket: mysql -e \"SHOW VARIABLES LIKE 'socket'\"",
+      "Use unix_socket=/actual/path in the DSN, or start MySQL",
+      "In Docker, use the container service name (e.g. host=mysql-db) not localhost"
+    ],
+    faqs: [
+      {q: "Why does localhost fail but 127.0.0.1 work?", a: "PDO treats host=localhost specially — it connects via the Unix socket file, not TCP. If the socket path differs from PHP's default (or MySQL is not running locally), it fails. host=127.0.0.1 forces a TCP connection to port 3306."},
+      {q: "What is [2002] No such file or directory?", a: "The socket file does not exist at the path PDO tried. Either MySQL is not running, or it is listening on a different socket path, or you are in a Docker/container environment where the socket is not at the expected path."},
+      {q: "How do I find MySQL's socket path?", a: "Run mysql -e \"SHOW VARIABLES LIKE 'socket';\" — it prints the actual path (e.g. /var/run/mysqld/mysqld.sock). On Ubuntu it is often /var/run/mysqld/mysqld.sock; on macOS Homebrew /tmp/mysql.sock; on MAMP /Applications/MAMP/tmp/mysql/mysql.sock."},
+      {q: "Why does it fail only in production?", a: "Production may run MySQL on a different host or port, or use a socket the PHP container cannot see. Check the DSN — use the host/port given by the hosting provider or environment variables."},
+      {q: "What is the difference between [2002] and [1045]?", a: "[2002] No such file or directory — connection could not be established at all (server not reachable / socket missing). [1045] Access denied — the connection succeeded but the username/password was wrong. Different fixes."}
+    ],
+    related: ['php-fatal-error-call-to-a-member-function-on-null', 'php-maximum-execution-time-exceeded'],
+    deepDive: [
+      {
+        heading: 'localhost vs 127.0.0.1 in PDO DSN',
+        blocks: [
+          "In MySQL DSN, host=localhost makes the driver use the Unix socket. host=127.0.0.1 uses TCP. This is a MySQL client convention — not DNS. On a typical Linux server with MySQL on the same machine, the socket may not be where PHP expects it.",
+          "Switch to host=127.0.0.1;port=3306 to force TCP. If MySQL is listening on TCP (the default), it works. This is the fastest fix for [2002] on local dev."
+        ]
+      },
+      {
+        heading: 'Finding the actual socket path',
+        blocks: [
+          "From the MySQL CLI: SHOW VARIABLES LIKE 'socket'; prints the path. From PHP: ini_get('pdo_mysql.default_socket') or ini_get('mysqli.default_socket') shows the PHP default. Compare them.",
+          "If they differ, either change php.ini or specify unix_socket in the DSN: mysql:unix_socket=/var/run/mysqld/mysqld.sock;dbname=app. Both MySQL and PHP must agree on the path."
+        ]
+      },
+      {
+        heading: 'Docker and remote databases',
+        blocks: [
+          "If MySQL runs in a Docker container and PHP runs in another container, localhost inside the PHP container is PHP itself — not MySQL. Use the Compose service name: host=mysql (or mysql-db).",
+          "If PHP runs on the host and MySQL is in a container, map the port: -p 3306:3306. Then host=127.0.0.1;port=3306 works from the host. Check docker ps for the port mapping."
+        ]
+      },
+      {
+        heading: 'The [2002] vs [1045] distinction',
+        blocks: [
+          "[2002] No such file or directory / Connection refused — the connection could not be established. Server down, wrong host/port, socket path missing. PDO throws before any authentication.",
+          "[1045] Access denied for user — the connection was established but credentials were rejected. Check the username, password, host grants (user@localhost vs user@127.0.0.1). Different problem, different fix."
+        ]
+      }
+    ],
+    searchKeywords: ["php pdo sqlstate hy000 2002", "pdoexception sqlstate hy000 2002", "php no such file or directory mysql", "php pdo localhost error", "sqlstate hy000 2002 fix"]
   }
 
 ];
