@@ -227,6 +227,11 @@ const ROUTE_MAP = {
   '/java-errors/java-arrayindexoutofboundsexception': '/java-errors/java-arrayindexoutofboundsexception',
   '/java-errors/java-numberformatexception': '/java-errors/java-numberformatexception',
   '/java-errors/java-compile-error-cannot-find-symbol': '/java-errors/java-compile-error-cannot-find-symbol',
+  '/linux-errors/linux-no-space-left-on-device': '/linux-errors/linux-no-space-left-on-device',
+  '/linux-errors/linux-ssh-permission-denied-publickey': '/linux-errors/linux-ssh-permission-denied-publickey',
+  '/linux-errors/linux-read-only-file-system': '/linux-errors/linux-read-only-file-system',
+  '/linux-errors/linux-service-failed-to-start': '/linux-errors/linux-service-failed-to-start',
+  '/linux-errors/linux-fork-cannot-allocate-memory': '/linux-errors/linux-fork-cannot-allocate-memory',
 };
 
 const PORT = 4173;

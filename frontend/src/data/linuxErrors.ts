@@ -502,5 +502,510 @@ $ file ./myapp  # must match 64-bit vs 32-bit`,
       }
     ],
     searchKeywords: ["linux cannot open shared object file", "error while loading shared libraries", "libssl.so.1.1 not found", "linux shared library missing", "ldconfig cannot open shared object"]
+  },
+  {
+    slug: 'linux-no-space-left-on-device',
+    title: "Fix Linux: No space left on device",
+    exactMessage: `cp: error writing '/var/backups/db.sql': No space left on device`,
+    metaTitle: "Fix Linux No Space Left on Device (Disk Full)",
+    metaDescription: "Fix Linux 'No space left on device'. Check df -h and df -i, find large files with du, clear journal logs and prune Docker with real commands.",
+    shortAnswer: "Linux 'No space left on device' means the target filesystem has no free blocks or has run out of inodes. Check df -h (blocks) and df -i (inodes), find the biggest directories with du -xh --max-depth=1 / | sort -h, clean old logs, vacuum journald (journalctl --vacuum-size=200M) and prune Docker (docker system prune -a).",
+    cause: "Writes fail with ENOSPC when either data blocks or inode entries are exhausted on that filesystem. Blocks fill from logs, backups, Docker images, or a runaway app. Inodes fill from millions of tiny files (sessions, cache, mail). Another hidden cause: a deleted file still held open by a process keeps its blocks allocated until the process closes it.",
+    badCode: `# Wrong 1: filesystem is full - writes fail
+$ cp db.sql /var/backups/
+cp: error writing '/var/backups/db.sql': No space left on device
+
+# Wrong 2: inodes exhausted (df -h looks fine)
+$ touch /var/spool/postfix/newfile
+touch: cannot touch '/var/spool/postfix/newfile': No space left on device
+$ df -h /
+/dev/sda1  50G  30G  20G  60% /
+$ df -i /
+/dev/sda1  3.2M  3.2M  0  100% /    # inodes full
+
+# Wrong 3: deleted file still open by a process
+$ rm /var/log/huge.log
+$ df -h /   # space not freed
+# process still holds the fd open
+
+# Wrong 4: Docker images and containers fill /var/lib/docker`,
+    goodCode: `# Fix 1: check blocks and inodes
+$ df -h
+$ df -i
+
+# Fix 2: find the biggest directories
+$ sudo du -xh --max-depth=1 / | sort -h | tail -15
+$ sudo du -xh /var/log | sort -h | tail
+
+# Fix 3: clean logs safely
+$ sudo journalctl --vacuum-size=200M
+$ sudo truncate -s 0 /var/log/syslog
+$ sudo apt clean && sudo apt autoremove -y
+
+# Fix 4: prune Docker
+$ docker system prune -a --volumes
+$ du -sh /var/lib/docker/* | sort -h | tail
+
+# Fix 5: deleted but still open files (space not freed after rm)
+$ sudo lsof +L1 | head
+# restart the process holding the file, or truncate it:
+$ sudo truncate -s 0 /proc/<pid>/fd/<fd>
+
+# Fix 6: inode exhaustion - find directories with millions of files
+$ sudo find / -xdev -type f | awk -F/ '{print "/"$2"/"$3"/"$4}' | sort | uniq -c | sort -rn | head`,
+    steps: [
+      "Check both limits: df -h (blocks) and df -i (inodes)",
+      "Find the largest directories: sudo du -xh --max-depth=1 / | sort -h | tail",
+      "Vacuum journald logs: sudo journalctl --vacuum-size=200M",
+      "Prune Docker: docker system prune -a --volumes",
+      "Check for deleted-but-open files: sudo lsof +L1 (space not freed after rm)",
+      "For inodes: find the directory with millions of tiny files and clear it"
+    ],
+    faqs: [
+      {q: "Why is the disk full when df -h shows free space?", a: "Either inodes are exhausted (check df -i), or the write targets a different filesystem (/tmp, /var), or a deleted file is still held open by a process - check lsof +L1."},
+      {q: "I deleted a big file but space did not free up. Why?", a: "A process still has the file open. The blocks stay allocated until the process closes it. Run sudo lsof +L1 to see deleted files; restart that process or truncate via /proc/<pid>/fd/<fd>."},
+      {q: "What is the safest way to free space quickly?", a: "Start with the biggest known space hogs: journalctl --vacuum-size=200M, docker system prune -a, apt clean, truncate old rotated logs, and clear app caches. Avoid rm -rf on unknown directories."},
+      {q: "How do I check inode usage per directory?", a: "Use find: sudo find / -xdev -type f | awk -F/ '{print \"/\"$2\"/\"$3}' | sort | uniq -c | sort -rn | head. Or check a specific dir with: find /var/spool -type f | wc -l."},
+      {q: "Why does Docker cause disk full so often?", a: "Images, build cache, stopped containers and volumes all live in /var/lib/docker. Old images pile up across deploys. docker system prune -a --volumes removes unused ones; check with docker system df."}
+    ],
+    related: ['linux-killed-process-out-of-memory', 'linux-read-only-file-system'],
+    deepDive: [
+      {
+        heading: 'df -h vs df -i: blocks vs inodes',
+        blocks: [
+          "df -h shows block usage (GB), df -i shows inode usage (file count). A filesystem can be 60% used by blocks and 100% used by inodes - writes fail in both cases.",
+          "If df -h is full, clean large files (logs, backups, Docker). If df -i is full, clean millions of small files (session files, cache, queue spool)."
+        ]
+      },
+      {
+        heading: 'Finding the biggest directories fast',
+        blocks: [
+          "sudo du -xh --max-depth=1 / | sort -h | tail -15 lists the top directories by size. Add --exclude=/proc --exclude=/sys to skip virtual filesystems. Drill into the biggest with the same command.",
+          "For logs specifically: sudo du -xh /var/log | sort -h | tail. Rotated files like syslog.1, auth.log.2.gz pile up if logrotate is not configured."
+        ]
+      },
+      {
+        heading: 'Deleted files still holding space: lsof +L1',
+        blocks: [
+          "When a process holds an open file descriptor and the file is deleted, the blocks remain allocated. df shows full; du does not find the file (it has no path).",
+          "sudo lsof +L1 lists open deleted files. Fix: restart the process, or truncate the fd: sudo truncate -s 0 /proc/<pid>/fd/<fd>. Common culprits: nginx logs, database WAL files, log shippers."
+        ]
+      },
+      {
+        heading: 'Docker, journald and snap cleanup',
+        blocks: [
+          "Docker: docker system prune -a --volumes removes all unused images, containers, networks, volumes. Check usage first with docker system df. Build cache: docker builder prune.",
+          "systemd journal: sudo journalctl --disk-usage shows size; sudo journalctl --vacuum-size=200M caps it. Snap keeps old revisions: snap list --all and sudo snap set system refresh.retain=2."
+        ]
+      }
+    ],
+    searchKeywords: ["linux no space left on device", "no space left on device fix", "linux disk full", "df -h inodes full", "lsof deleted file space"]
+  },
+  {
+    slug: 'linux-ssh-permission-denied-publickey',
+    title: "Fix Linux: SSH Permission denied (publickey)",
+    exactMessage: `git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.`,
+    metaTitle: "Fix Linux SSH Permission denied (publickey)",
+    metaDescription: "Fix Linux SSH 'Permission denied (publickey)'. Check key permissions, ssh-agent, authorized_keys and ssh -v debugging with real commands.",
+    shortAnswer: "SSH 'Permission denied (publickey)' means the server did not accept any key you offered. Usual causes: the key is not loaded (ssh-add), the public key is not in ~/.ssh/authorized_keys (or GitHub/GitLab), wrong file permissions (private key must be 600, ~/.ssh 700), or you are connecting as the wrong user. Debug with ssh -vT.",
+    cause: "During publickey auth, the client offers keys from ssh-agent and ~/.ssh; the server accepts only a key listed in the target user's ~/.ssh/authorized_keys (or in GitHub's settings). Failures happen at any of these points: key not added to the agent, wrong key file used, permissions too open (sshd refuses), wrong username, or key not registered on the server. The client message hides which key was offered - use ssh -v to see the full handshake.",
+    badCode: `# Wrong 1: key not loaded / not registered
+$ ssh -T git@github.com
+git@github.com: Permission denied (publickey).
+# key exists locally but was never added to GitHub
+
+# Wrong 2: permissions too open - sshd refuses the key
+$ ls -ld ~/.ssh ~/.ssh/id_rsa
+drwxr-xr-x 2 user user 4096 ~/.ssh
+-rw-r--r-- 1 user user 1679 ~/.ssh/id_rsa    # 644 - too open
+$ ssh user@server
+Permission denied (publickey).
+
+# Wrong 3: wrong user
+$ ssh root@server   # key is for deploy user, not root
+
+# Wrong 4: key not loaded into agent
+$ ssh-add -l
+The agent has no identities.`,
+    goodCode: `# Fix 1: fix permissions exactly
+$ chmod 700 ~/.ssh
+$ chmod 600 ~/.ssh/id_ed25519        # private key
+$ chmod 644 ~/.ssh/id_ed25519.pub    # public key
+$ chmod 600 ~/.ssh/authorized_keys
+
+# Fix 2: load the key into the agent
+$ eval "$(ssh-agent -s)"
+$ ssh-add ~/.ssh/id_ed25519
+$ ssh-add -l   # shows the fingerprint
+
+# Fix 3: register the public key
+# GitHub/GitLab: paste ~/.ssh/id_ed25519.pub into Settings -> SSH Keys
+# Server: cat ~/.ssh/id_ed25519.pub | ssh user@host 'cat >> ~/.ssh/authorized_keys'
+
+# Fix 4: test with verbose output
+$ ssh -T git@github.com
+$ ssh -vT git@github.com   # shows which keys are offered and rejected
+
+# Fix 5: force a specific key
+$ ssh -i ~/.ssh/id_ed25519 user@server
+# or in ~/.ssh/config:
+# Host server
+#   HostName 203.0.113.10
+#   User deploy
+#   IdentityFile ~/.ssh/id_ed25519`,
+    steps: [
+      "Test with verbose SSH: ssh -vT git@github.com or ssh -vvv user@server — it shows every key offered and why it was rejected",
+      "Check permissions: chmod 700 ~/.ssh, chmod 600 private keys, chmod 644 .pub, chmod 600 authorized_keys",
+      "Check the key is loaded: ssh-add -l (empty means none loaded; add with ssh-add ~/.ssh/<key>)",
+      "Confirm the public key is registered on the server/GitHub for the right user",
+      "Verify you connect as the correct user (deploy vs root vs ubuntu)",
+      "On the server, check sshd: sudo sshd -T | grep -i pubkey and /var/log/auth.log"
+    ],
+    faqs: [
+      {q: "How do I know which key SSH is trying?", a: "Run ssh -vT git@github.com. It prints lines like 'Offering public key: /home/user/.ssh/id_ed25519' and 'Server accepts key: ...'. The one that fails tells you what is registered or offered incorrectly."},
+      {q: "Why do permissions matter so much for SSH keys?", a: "sshd refuses private keys readable by others (StrictModes). The private key must be 600, ~/.ssh 700, authorized_keys 600/644. Group or world write on home directory also breaks StrictModes."},
+      {q: "Do I need ssh-agent?", a: "Not strictly. You can use ssh -i ~/.ssh/id_ed25519 directly. The agent saves you from typing passphrases repeatedly and lets multiple tools (git, ssh, scp) share loaded keys."},
+      {q: "What if authorized_keys is correct but access is still denied?", a: "Check /var/log/auth.log (Debian/Ubuntu) or /var/log/secure (RHEL). Look for 'Authentication refused: bad ownership or modes'. Also verify PubkeyAuthentication yes in /etc/ssh/sshd_config."},
+      {q: "How do I fix this for GitHub specifically?", a: "Add the .pub file to GitHub Settings -> SSH and GPG keys -> New SSH key. Test with ssh -T git@github.com — it should print 'Hi username! You have successfully authenticated'."}
+    ],
+    related: ['linux-permission-denied', 'linux-no-space-left-on-device'],
+    deepDive: [
+      {
+        heading: 'Reading ssh -v output',
+        blocks: [
+          "ssh -vT prints: 'Connecting to github.com', 'identity file ~/.ssh/id_ed25519', 'Offering public key', 'Server accepts key' or 'send_pubkey_test: no mutual signature algorithm'. The last failed line is your clue.",
+          "If it says 'no such identity', the file is missing at that path. If it says 'Permissions 0644 for ... are too open', fix chmod. If it says 'Server accepts key' but still denied, the server-side authorized_keys or user is wrong."
+        ]
+      },
+      {
+        heading: 'StrictModes: exact permissions SSH requires',
+        blocks: [
+          "~/.ssh must be 700 (owned by the user). Private keys 600. authorized_keys 600 or 644. Home directory must NOT be group/world writable.",
+          "sshd logs 'Authentication refused: bad ownership or modes for file /home/user/.ssh/authorized_keys' in auth.log when this fails. Fix the modes with chmod/chown."
+        ]
+      },
+      {
+        heading: 'ssh-agent and ssh-add',
+        blocks: [
+          "eval \"$(ssh-agent -s)\" starts the agent in the current shell. ssh-add ~/.ssh/id_ed25519 loads the key (asks for passphrase once). ssh-add -l lists loaded keys.",
+          "Agents are per-session. For persistence across logins, add the key to ~/.ssh/config with IdentityFile or use a desktop keyring integration."
+        ]
+      },
+      {
+        heading: 'Server side: authorized_keys and sshd_config',
+        blocks: [
+          "The public key must be appended to /home/<user>/.ssh/authorized_keys on the server (one key per line). sshd only reads it if PubkeyAuthentication yes (default) and the user has a valid shell (not /usr/sbin/nologin).",
+          "Check the logs: /var/log/auth.log (Ubuntu), /var/log/secure (RHEL), or journalctl -u ssh. They show exactly why the key was rejected."
+        ]
+      }
+    ],
+    searchKeywords: ["ssh permission denied publickey", "git permission denied publickey", "linux ssh publickey fix", "ssh key permission denied", "ssh -v permission denied publickey"]
+  },
+  {
+    slug: 'linux-read-only-file-system',
+    title: "Fix Linux: Read-only file system",
+    exactMessage: `touch: cannot touch '/var/log/app.log': Read-only file system`,
+    metaTitle: "Fix Linux: Read-only File System Error",
+    metaDescription: "Fix Linux 'Read-only file system'. Remount with mount -o remount,rw, check dmesg for I/O errors and fix fstab with real commands.",
+    shortAnswer: "Linux 'Read-only file system' means the filesystem was mounted read-only, either by option (ro in mount/fstab) or automatically by the kernel after disk I/O errors (ext4 errors=remount-ro). Check dmesg for I/O errors, then remount with sudo mount -o remount,rw / - if the disk is failing, back up and run fsck first.",
+    cause: "The kernel mounts a filesystem read-only (ro) in three common situations: it was configured with ro in /etc/fstab or mount options, the disk hit I/O errors and ext4 remounted it ro to prevent corruption, or a cloud disk resize left the filesystem in an inconsistent state. Running out of space during a write can also trigger emergency read-only on some filesystems.",
+    badCode: `# Wrong 1: writing to a filesystem remounted ro after I/O errors
+$ touch /var/log/app.log
+touch: cannot touch '/var/log/app.log': Read-only file system
+
+# Wrong 2: fstab has ro option
+# /etc/fstab
+UUID=abc... / ext4 ro,relatime 0 1
+
+# Wrong 3: cloud disk resized but filesystem not grown -> errors + ro
+# growpart done, resize2fs missing -> filesystem errors
+
+# Wrong 4: ignoring dmesg and trying to chmod/chown
+$ chmod 777 /var/log
+# still Read-only file system - permissions are irrelevant here`,
+    goodCode: `# Fix 1: check for I/O errors in kernel log first
+$ sudo dmesg -T | tail -50
+$ sudo dmesg -T | grep -i -E "error|i/o|ext4|read-only"
+
+# Fix 2: remount read-write on the spot
+$ sudo mount -o remount,rw /
+
+# Fix 3: check mount options and filesystem state
+$ findmnt /
+$ mount | grep ' / '
+$ sudo tune2fs -l /dev/sda1 | grep -i state
+
+# Fix 4: if ext4 is in error state, run fsck from rescue/offline
+$ sudo umount /dev/sda1
+$ sudo fsck -y /dev/sda1
+
+# Fix 5: check fstab for ro option
+$ cat /etc/fstab
+# change ro -> defaults,rw if it was a mistake
+$ sudo mount -o remount,rw /
+
+# Fix 6: cloud disk resize - grow partition and filesystem
+$ sudo growpart /dev/sda 1
+$ sudo resize2fs /dev/sda1`,
+    steps: [
+      "Check dmesg for I/O errors: sudo dmesg -T | tail -50 (look for ext4 errors, I/O error, remounting read-only)",
+      "Check the mount options: findmnt / or mount | grep ' / ' (is it ro?)",
+      "Try remount read-write: sudo mount -o remount,rw /",
+      "If remount fails or errors exist, check disk health: smartctl -a /dev/sda (if available)",
+      "For cloud disks, verify partition vs filesystem size: lsblk, df -h (growpart + resize2fs if needed)",
+      "If the filesystem is corrupted, schedule fsck: unmount or boot rescue, run sudo fsck -y /dev/sda1"
+    ],
+    faqs: [
+      {q: "Why did my filesystem become read-only by itself?", a: "ext4 mounts with errors=remount-ro by default: on a serious I/O error it remounts read-only to prevent further corruption. Check dmesg for the first error before you remount rw."},
+      {q: "Is mount -o remount,rw / safe?", a: "It is safe only if the read-only state was due to mount options, not disk errors. If dmesg shows I/O errors, remounting rw may worsen corruption - back up and fsck first."},
+      {q: "How do I check if the disk is failing?", a: "sudo smartctl -a /dev/sda (install smartmontools). Look at Reallocated_Sector_Ct and the SMART overall health line. Failing disks also show I/O errors in dmesg."},
+      {q: "What if / is read-only and I cannot fix fstab?", a: "Boot into rescue mode (cloud console or single-user), mount the root filesystem from the rescue environment, fix /etc/fstab or run fsck, then reboot."},
+      {q: "Why does resize2fs matter after growing a cloud disk?", a: "The partition table and filesystem both need to grow. growpart grows the partition; resize2fs grows ext4. Skipping resize2fs leaves filesystem errors and read-only states."}
+    ],
+    related: ['linux-no-space-left-on-device', 'linux-permission-denied'],
+    deepDive: [
+      {
+        heading: 'Why Linux remounts read-only: errors=remount-ro',
+        blocks: [
+          "ext4 has the errors=remount-ro mount option by default. When the kernel hits a serious filesystem error (bad block, metadata corruption), it remounts ro to protect data instead of continuing and corrupting further.",
+          "That is why dmesg is mandatory before remounting rw: the read-only state is a symptom. Look for 'EXT4-fs error', 'I/O error' or 'Remounting filesystem read-only' lines."
+        ]
+      },
+      {
+        heading: 'Remount rw on the spot',
+        blocks: [
+          "sudo mount -o remount,rw / remounts the root filesystem read-write without unmounting. Same for other mount points: sudo mount -o remount,rw /var.",
+          "If it fails with 'mount: / is busy' or errors, the filesystem is not clean or a process holds files. lsof +D /var (or fuser -vm /var) finds what is using it."
+        ]
+      },
+      {
+        heading: 'Cloud disks: growpart and resize2fs',
+        blocks: [
+          "After expanding a cloud disk (EBS, GCP PD), the partition and filesystem must be grown manually on most Linux images: sudo growpart /dev/sda 1 then sudo resize2fs /dev/sda1.",
+          "Skipping resize2fs leaves the filesystem at the old size even if the disk is bigger. df -h and lsblk reveal the mismatch."
+        ]
+      },
+      {
+        heading: 'fstab mistakes and emergency mode',
+        blocks: [
+          "A wrong UUID or typo in /etc/fstab can drop the system into emergency mode at boot. Test fstab changes with sudo mount -a before rebooting.",
+          "Keep a rescue console/SSH session open before editing fstab or systemd units. If the system fails to boot, the cloud serial console lets you mount rw and fix the file."
+        ]
+      }
+    ],
+    searchKeywords: ["linux read-only file system", "read-only file system fix", "remount rw linux", "ext4 remount read-only", "linux filesystem read only"]
+  },
+  {
+    slug: 'linux-service-failed-to-start',
+    title: "Fix Linux: Job for service failed (systemctl)",
+    exactMessage: `Job for nginx.service failed because the control process exited with error code.\nSee "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.`,
+    metaTitle: "Fix Linux Job for X.service Failed (systemctl)",
+    metaDescription: "Fix Linux 'Job for X.service failed'. Read systemctl status and journalctl -xeu, fix config and permission errors with real systemd commands.",
+    shortAnswer: "systemd reports 'Job for X.service failed' when the service process exited with an error code, timed out, or failed a condition. The real error is in systemctl status X and journalctl -xeu X. Common causes: config syntax error, port already in use, permission denied, wrong ExecStart path or User, and missing daemon-reload after editing the unit.",
+    cause: "systemd runs the ExecStart command and waits for the service to stay active. If the process exits non-zero immediately, the job is marked failed and the unit enters failed state. The wrapper message does not include the app's real error - it is in the journal. Editing a unit file without systemctl daemon-reload also causes stale definitions and confusing failures.",
+    badCode: `# Wrong 1: restart blindly without reading the error
+$ sudo systemctl start nginx
+Job for nginx.service failed because the control process exited with error code.
+See "systemctl status nginx.service" and "journalctl -xeu nginx.service" for details.
+
+# Wrong 2: config syntax error (nginx -t not run)
+$ sudo systemctl restart nginx   # fails again
+
+# Wrong 3: port 80 already used by another process
+# nginx exits with bind() to 0.0.0.0:80 failed (98: Address already in use)
+
+# Wrong 4: unit edited but daemon-reload not run
+$ sudo vim /etc/systemd/system/myapp.service
+$ sudo systemctl restart myapp   # still old ExecStart
+
+# Wrong 5: wrong User or missing binary in ExecStart
+ExecStart=/usr/local/bin/node /srv/app/index.js
+# node is at /usr/bin/node -> 203/EXEC error`,
+    goodCode: `# Fix 1: read the real error
+$ sudo systemctl status nginx --no-pager -l
+$ sudo journalctl -xeu nginx --no-pager -n 50
+
+# Fix 2: test config before restarting
+$ sudo nginx -t
+$ sudo apachectl configtest
+$ node -c /srv/app/index.js
+
+# Fix 3: check the port is free
+$ sudo ss -tulnp | grep :80
+
+# Fix 4: reload systemd after editing a unit
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart myapp
+
+# Fix 5: verify ExecStart path and user
+# /etc/systemd/system/myapp.service
+# [Service]
+# User=www-data
+# WorkingDirectory=/srv/app
+# ExecStart=/usr/bin/node /srv/app/index.js
+$ sudo systemd-analyze verify /etc/systemd/system/myapp.service
+
+# Fix 6: check permissions on the app files
+$ sudo chown -R www-data:www-data /srv/app
+$ sudo systemctl start myapp
+$ sudo systemctl enable myapp`,
+    steps: [
+      "Read the real error: sudo systemctl status <service> --no-pager -l",
+      "Read the journal for the service: sudo journalctl -xeu <service> -n 50",
+      "Test the service config directly (nginx -t, apachectl configtest, php-fpm -t, etc.)",
+      "Check for port conflict: sudo ss -tulnp | grep :<port>",
+      "Check ExecStart, User and WorkingDirectory in the unit file; verify the binary path with which",
+      "Run sudo systemctl daemon-reload after any unit edit, then restart"
+    ],
+    faqs: [
+      {q: "Where do I see the actual error?", a: "systemctl status prints the last few log lines and the exit code. journalctl -xeu <service> -n 50 shows the full journal for the unit with explanations. That is where the real error (config, permission, port) appears."},
+      {q: "What does code=exited, status=203/EXEC mean?", a: "203/EXEC means systemd could not execute the binary in ExecStart - wrong path, not executable, or the interpreter is missing (e.g. /usr/bin/node not installed). Check the path with which node."},
+      {q: "Why did my unit change not take effect?", a: "systemd caches unit files. After editing /etc/systemd/system/<name>.service, run sudo systemctl daemon-reload before restart. Otherwise the old ExecStart/User is used."},
+      {q: "What does 'Main PID: ... (code=exited, status=1/FAILURE)' mean?", a: "The service process exited with code 1. The application itself failed - config error, missing dependency, port conflict. Read journalctl -xeu for the app's output."},
+      {q: "How do I make my service start on boot?", a: "sudo systemctl enable <service>. It creates the symlink in the target directory. Use enable --now to enable and start in one command."}
+    ],
+    related: ['linux-port-already-in-use', 'linux-permission-denied'],
+    deepDive: [
+      {
+        heading: 'systemctl status vs journalctl -xeu',
+        blocks: [
+          "systemctl status <svc> shows the unit state, Main PID, exit code, and last 10 log lines. journalctl -xeu <svc> shows the full history with -x explanations and -e jump to the end - the real error is here.",
+          "For a quick loop while fixing: sudo journalctl -xeu nginx -n 50 --no-pager. After fixing, restart and check systemctl is-active nginx."
+        ]
+      },
+      {
+        heading: 'Config test before restart',
+        blocks: [
+          "Every daemon has a config test: nginx -t, apachectl configtest, php-fpm -t, sshd -t, postfix check, mysqld --validate-config. Run it before restart - it catches syntax errors in seconds.",
+          "In CI/deploy scripts, run the config test as a pre-restart step. If the test fails, do not restart - leave the running service untouched."
+        ]
+      },
+      {
+        heading: 'ExecStart, User and WorkingDirectory',
+        blocks: [
+          "ExecStart must be an absolute path to an executable. If the app uses relative files, set WorkingDirectory=/srv/app. The service runs as User= (default root, which is wrong for most apps).",
+          "203/EXEC usually means wrong path or missing binary. Check with which <binary> and ls -l <path>. Also ensure the User has read+execute on the app directory."
+        ]
+      },
+      {
+        heading: 'daemon-reload after unit changes',
+        blocks: [
+          "systemd reads unit files at start/reload. After editing /etc/systemd/system/<svc>.service, run sudo systemctl daemon-reload. Without it, systemctl uses the old definition.",
+          "Verify the parsed unit: systemd-analyze verify /etc/systemd/system/<svc>.service. It reports syntax and ordering problems before you restart."
+        ]
+      }
+    ],
+    searchKeywords: ["job for service failed", "systemctl service failed", "linux service failed to start", "journalctl -xeu service", "systemd service failed"]
+  },
+  {
+    slug: 'linux-fork-cannot-allocate-memory',
+    title: "Fix Linux: fork: Cannot allocate memory",
+    exactMessage: `bash: fork: retry: Resource temporarily unavailable\nbash: fork: Cannot allocate memory`,
+    metaTitle: "Fix Linux: fork: Cannot Allocate Memory",
+    metaDescription: "Fix Linux 'fork: Cannot allocate memory'. Check ulimit -u, memory with free -h, kill runaway processes and tune sysctl and cgroup limits with real commands.",
+    shortAnswer: "Linux 'fork: Cannot allocate memory' means the kernel could not create a new process - either physical memory is exhausted, the process/thread limit (ulimit -u, cgroup pids.max) is reached, or kernel.pid_max is exhausted. Check free -h, ulimit -u, ps -eLf | wc -l and cat /sys/fs/cgroup/pids.current, then kill runaway processes or raise the limits.",
+    cause: "fork() needs memory for the new process, a free PID slot, and a thread slot under the user's limits. Failures happen when: RAM + swap is full (often with heavy swapping), ulimit -u (max user processes) is hit, a systemd unit's TasksMax or a Docker container's pids.max is reached, kernel.pid_max is exhausted, or thousands of zombie/thread-heavy processes pile up. The 'retry: Resource temporarily unavailable' line means the kernel retried and still could not allocate.",
+    badCode: `# Wrong 1: memory exhausted (no swap or swap full)
+$ free -h
+              total   used   free   shared  buff/cache  available
+Mem:           1.9G   1.9G   20M    ...         ...        40M
+Swap:          0B     0B     0B
+$ ls
+bash: fork: Cannot allocate memory
+
+# Wrong 2: ulimit -u too low for the user (e.g. 64)
+$ ulimit -u
+64
+# app tries to spawn workers -> fork fails
+
+# Wrong 3: container pids limit reached
+$ docker run --pids-limit=100 ...
+# inside: fork: Resource temporarily unavailable
+
+# Wrong 4: runaway thread/process leak
+$ ps -eLf | wc -l
+120000   # threads across processes -> pid_max pressure
+
+# Wrong 5: systemd TasksMax default on some distros`,
+    goodCode: `# Fix 1: check memory and swap
+$ free -h
+$ sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+$ sudo mkswap /swapfile && sudo swapon /swapfile
+$ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# Fix 2: find the memory hogs and kill them
+$ ps aux --sort=-%mem | head -15
+$ sudo kill -9 <pid>
+
+# Fix 3: check process/thread limits
+$ ulimit -u
+$ ps -eLf | wc -l
+$ cat /sys/fs/cgroup/pids.current /sys/fs/cgroup/pids.max 2>/dev/null
+
+# Fix 4: raise limits where appropriate
+# /etc/security/limits.conf
+# * soft nproc 65535
+# * hard nproc 65535
+# systemd service:
+# [Service]
+# TasksMax=infinity
+$ sudo systemctl daemon-reload
+
+# Fix 5: raise kernel pid_max if needed
+$ sysctl kernel.pid_max
+$ sudo sysctl -w kernel.pid_max=4194304
+$ echo 'kernel.pid_max=4194304' | sudo tee -a /etc/sysctl.conf
+
+# Fix 6: Docker pids limit
+$ docker run --pids-limit=512 ...
+# or in compose: pids_limit: 512`,
+    steps: [
+      "Check memory: free -h — if available is near 0 and swap is 0, add swap",
+      "Find top memory users: ps aux --sort=-%mem | head -15, kill the runaway",
+      "Check the per-user process limit: ulimit -u and current thread count: ps -eLf | wc -l",
+      "Check cgroup limits: cat /sys/fs/cgroup/pids.current and pids.max",
+      "Raise limits in /etc/security/limits.conf (nproc), systemd TasksMax, Docker --pids-limit",
+      "If kernel.pid_max is exhausted, raise it via sysctl and verify with ps -eLf | wc -l"
+    ],
+    faqs: [
+      {q: "What is the difference between this and the OOM killer?", a: "OOM killer kills an existing process with SIGKILL when memory runs out. 'fork: Cannot allocate memory' means the kernel could not create a new process - the system is at its limit right now. Both can happen together."},
+      {q: "Why does ulimit -u cause fork failures?", a: "ulimit -u is the max number of processes/threads a user can have. If the user already has that many, fork() fails with EAGAIN. Check with ps -eLf | wc -l and raise nproc in limits.conf if legitimate."},
+      {q: "Does Docker cause this?", a: "Yes. Containers have a pids.max cgroup limit (Docker --pids-limit). If the container hits it, fork fails inside. Check /sys/fs/cgroup/pids.current vs pids.max and raise --pids-limit."},
+      {q: "What are zombie processes and do they count?", a: "Zombies still occupy a PID slot until the parent reaps them. Thousands of zombies can exhaust the PID limit. Check with ps aux | awk '$8 == \"Z\"' and fix the parent process."},
+      {q: "How do I increase the max processes for a user?", a: "Edit /etc/security/limits.conf: username soft nproc 65535 and hard nproc 65535. For systemd services, TasksMax in the unit (or infinity). Re-login or systemctl daemon-reload."}
+    ],
+    related: ['linux-killed-process-out-of-memory', 'linux-no-space-left-on-device'],
+    deepDive: [
+      {
+        heading: 'Memory exhaustion vs PID/thread exhaustion',
+        blocks: [
+          "fork() needs two resources: memory (copy-on-write stack/heap) and a PID/thread slot. If free memory (and swap) is 0, fork fails. If ulimit -u / pids.max / pid_max is reached, fork also fails - even when memory is fine.",
+          "Look at the exact message: 'Cannot allocate memory' with free -h near 0 -> memory. 'Resource temporarily unavailable' while free -h shows plenty -> PID/process limit."
+        ]
+      },
+      {
+        heading: 'ulimit -u and limits.conf',
+        blocks: [
+          "ulimit -u shows the soft limit for max user processes. Check the hard limit with ulimit -Hu. To raise permanently, edit /etc/security/limits.conf for the user (or * for all) and re-login.",
+          "systemd services do not use PAM limits by default - set TasksMax= in the unit file instead: [Service] TasksMax=infinity or a specific number."
+        ]
+      },
+      {
+        heading: 'Containers: cgroup pids.max',
+        blocks: [
+          "Inside a Docker/Kubernetes container, the PID limit comes from the cgroup: /sys/fs/cgroup/pids.max. Docker --pids-limit and Kubernetes pod spec set it. When current == max, fork fails.",
+          "Check with cat /sys/fs/cgroup/pids.current /sys/fs/cgroup/pids.max. Raise --pids-limit (Docker), pids_limit (Compose), or the pod resource limits (Kubernetes)."
+        ]
+      },
+      {
+        heading: 'kernel.pid_max and thread leaks',
+        blocks: [
+          "kernel.pid_max is the system-wide PID ceiling (default 32768 on old kernels, higher on modern). A thread leak (Java/Node spawning unlimited threads) can exhaust it. Check ps -eLf | wc -l and top -H.",
+          "Raise: sysctl -w kernel.pid_max=4194304 and persist in /etc/sysctl.conf. Fix the thread leak first - limits should not be the only guard."
+        ]
+      }
+    ],
+    searchKeywords: ["linux fork cannot allocate memory", "bash fork cannot allocate memory", "fork resource temporarily unavailable", "linux ulimit -u", "docker fork cannot allocate memory"]
   }
+
 ];
