@@ -242,6 +242,11 @@ const ROUTE_MAP = {
   '/linux-errors/linux-git-dubious-ownership': '/linux-errors/linux-git-dubious-ownership',
   '/linux-errors/linux-exec-format-error': '/linux-errors/linux-exec-format-error',
   '/linux-errors/linux-network-is-unreachable': '/linux-errors/linux-network-is-unreachable',
+  '/java-errors/java-outofmemoryerror-java-heap-space': '/java-errors/java-outofmemoryerror-java-heap-space',
+  '/java-errors/java-concurrentmodificationexception': '/java-errors/java-concurrentmodificationexception',
+  '/java-errors/java-stackoverflowerror': '/java-errors/java-stackoverflowerror',
+  '/java-errors/java-inputmismatchexception': '/java-errors/java-inputmismatchexception',
+  '/java-errors/java-filenotfoundexception': '/java-errors/java-filenotfoundexception',
 };
 
 const PORT = 4173;

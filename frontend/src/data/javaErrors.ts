@@ -522,5 +522,503 @@ int len = s.length();
       }
     ],
     searchKeywords: ["java cannot find symbol", "error cannot find symbol javac", "java compile error cannot find symbol", "cannot find symbol class java", "fix cannot find symbol java"]
+  },
+  {
+    slug: 'java-outofmemoryerror-java-heap-space',
+    title: "Fix Java: java.lang.OutOfMemoryError: Java heap space",
+    exactMessage: `Exception in thread "main" java.lang.OutOfMemoryError: Java heap space`,
+    metaTitle: "Fix Java OutOfMemoryError: Java Heap Space",
+    metaDescription: "Fix java.lang.OutOfMemoryError: Java heap space. Increase -Xmx, find memory leaks with heap dumps and fix unbounded collections with real code.",
+    shortAnswer: "Java OutOfMemoryError: Java heap space means the JVM heap is full and garbage collection cannot free enough memory. Fix it by increasing max heap (-Xmx2g), capturing a heap dump (-XX:+HeapDumpOnOutOfMemoryError) to find the leak, and fixing unbounded collections or large file reads.",
+    cause: "All Java objects live in the heap, capped by -Xmx (default 1/4 of physical RAM). When live objects exceed that limit, GC cannot reclaim enough space and the JVM throws OutOfMemoryError: Java heap space. Common causes: static or long-lived collections growing forever, ThreadLocal values not cleared, reading huge files into byte arrays, and caches with no eviction policy.",
+    badCode: `// Wrong 1: unbounded list keeps every object in memory
+List<byte[]> leak = new ArrayList<>();
+while (true) {
+    leak.add(new byte[10 * 1024 * 1024]); // 10MB each -> heap fills
+}
+
+// Wrong 2: loading a huge file into memory at once
+byte[] all = Files.readAllBytes(Path.of("huge-2gb.bin"));
+
+// Wrong 3: default heap too small for the workload
+// java -jar app.jar  -> default -Xmx is 1/4 of RAM`,
+    goodCode: `// Fix 1: bound the batch and clear references when done
+List<byte[]> batch = new ArrayList<>();
+for (int i = 0; i < 100; i++) {
+    batch.add(new byte[1024 * 1024]);
+}
+batch.clear(); // allow GC to reclaim
+
+// Fix 2: stream large files instead of readAllBytes
+try (InputStream in = Files.newInputStream(Path.of("huge-2gb.bin"))) {
+    byte[] buffer = new byte[8192];
+    int n;
+    while ((n = in.read(buffer)) != -1) {
+        // process buffer
+    }
+}
+
+// Fix 3: raise -Xmx and capture a heap dump on OOM
+// java -Xms512m -Xmx2g -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heap.hprof -jar app.jar
+
+// Fix 4: inspect heap usage live
+// jcmd <pid> GC.heap_info`,
+    steps: [
+      "Read the error — it says OutOfMemoryError: Java heap space (heap exhausted, not metaspace)",
+      "Check the current heap: jcmd <pid> GC.heap_info or jstat -gc <pid>",
+      "Increase max heap for the process: -Xmx2g (and -Xms512m) — but do not raise blindly",
+      "Enable heap dump on OOM: -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heap.hprof",
+      "Analyze the .hprof file in Eclipse MAT or IntelliJ Profiler to find the dominator tree / leak suspect",
+      "Fix the leak: bound caches, clear collections, close streams, remove ThreadLocal values"
+    ],
+    faqs: [
+      {q: "What is the default heap size in Java?", a: "1/4 of physical RAM for -Xmx (max heap) and 1/64 for -Xms (initial heap) in modern JVMs. On a 4GB machine that is ~1GB max. Check with java -XX:+PrintFlagsFinal -version | grep HeapSize."},
+      {q: "What is the difference between Java heap space and Metaspace?", a: "Java heap space holds objects (new, collections, arrays). Metaspace holds class metadata (classes, methods). OutOfMemoryError: Metaspace happens with classloader leaks — different fix."},
+      {q: "How do I find what is leaking?", a: "Capture a heap dump (-XX:+HeapDumpOnOutOfMemoryError) and open it in Eclipse MAT or VisualVM. Look at dominator tree and leak suspects. Common leaks: static maps, ThreadLocal, unclosed streams."},
+      {q: "Does System.gc() fix OutOfMemoryError?", a: "No. System.gc() only suggests GC; if live objects fill the heap, GC cannot free them. Fix the code or raise -Xmx."},
+      {q: "Why does -Xmx4g fail on startup?", a: "The OS cannot reserve the heap — low RAM, 32-bit JVM, or container memory limit lower than Xmx. In Docker/K8s, set container memory > heap + metaspace + overhead (e.g. heap 1.5g for a 2g container)."}
+    ],
+    related: ['java-nullpointerexception', 'java-stackoverflowerror'],
+    deepDive: [
+      {
+        heading: 'Heap flags: -Xms, -Xmx and containers',
+        blocks: [
+          "`-Xms` sets initial heap, `-Xmx` sets maximum. Setting them equal avoids resizing pauses in production: `-Xms2g -Xmx2g`. Check flags with `java -XX:+PrintFlagsFinal -version | grep -E 'InitialHeapSize|MaxHeapSize'`.",
+          "In Docker/Kubernetes, the JVM respects container memory limits in modern Java (10+ with UseContainerSupport). Still set `-Xmx` explicitly to ~70% of the container limit so the JVM leaves room for metaspace, code cache and native memory."
+        ]
+      },
+      {
+        heading: 'Heap dump + Eclipse MAT: finding the leak',
+        blocks: [
+          "Add `-XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heap.hprof`. On OOM the JVM writes the dump automatically. For a live process: `jmap -dump:live,format=b,file=/tmp/heap.hprof <pid>`.",
+          "Open in Eclipse MAT: Dominator Tree shows the biggest retained objects. Leak Suspects report lists likely leaks. Look for growing `ArrayList`, `HashMap`, `byte[]`, static fields, ThreadLocal maps."
+        ]
+      },
+      {
+        heading: 'Common leak patterns in Java',
+        blocks: [
+          "Static collections (`static final Map`), caches without eviction (use Caffeine with maxSize/expireAfterWrite), ThreadLocal not removed after request, and listeners never unregistered.",
+          "Streaming vs buffering: `Files.readAllBytes`, `new String(bigBytes)`, and `List<Row>` from a huge JDBC query all load everything into memory. Stream with `Files.newInputStream`, `BufferedReader`, or JDBC `fetchSize`."
+        ]
+      },
+      {
+        heading: 'GC logs and live monitoring',
+        blocks: [
+          "`jstat -gc <pid> 1000` prints Eden/Old/Survivor usage and GC counts every second. If Old gen stays near 100% after Full GC, you have a leak or heap too small.",
+          "For production, enable GC logging: `-Xlog:gc*:file=/var/log/app/gc.log:time,uptime:filecount=5,filesize=20m` (Java 9+). Old syntax: `-XX:+PrintGCDetails -Xloggc:/var/log/gc.log`."
+        ]
+      }
+    ],
+    searchKeywords: ["java outofmemoryerror java heap space", "outofmemoryerror heap space fix", "java heap memory error", "java xmx outofmemory", "java memory leak heap dump"]
+  },
+  {
+    slug: 'java-concurrentmodificationexception',
+    title: "Fix Java: java.util.ConcurrentModificationException",
+    exactMessage: `Exception in thread "main" java.util.ConcurrentModificationException`,
+    metaTitle: "Fix Java ConcurrentModificationException (List Remove)",
+    metaDescription: "Fix java.util.ConcurrentModificationException in Java. Use Iterator.remove(), removeIf() or collect-then-remove when modifying a List in a loop.",
+    shortAnswer: "Java ConcurrentModificationException occurs when a collection is modified during iteration — e.g. calling list.remove() inside a for-each loop. Fix it with iterator.remove(), collection.removeIf(...), or collect items to remove and call removeAll() after the loop.",
+    cause: "ArrayList, HashMap, HashSet and other collections track modCount. The enhanced for-loop uses an Iterator whose next() checks modCount. Calling list.remove() or map.put() directly during iteration changes modCount, so the next() call throws ConcurrentModificationException — even in single-threaded code.",
+    badCode: `// Wrong 1: remove inside enhanced for-loop
+List<String> names = new ArrayList<>(List.of("a", "b", "c"));
+for (String name : names) {
+    if (name.equals("b")) {
+        names.remove(name); // ConcurrentModificationException
+    }
+}
+
+// Wrong 2: map put while iterating keySet
+Map<String, Integer> map = new HashMap<>(Map.of("a", 1, "b", 2));
+for (String key : map.keySet()) {
+    if (key.equals("a")) map.remove(key);
+}
+
+// Wrong 3: add to list during foreach
+for (String s : names) {
+    if (s.equals("a")) names.add("new");
+}`,
+    goodCode: `// Fix 1: removeIf (Java 8+)
+names.removeIf(name -> name.equals("b"));
+
+// Fix 2: Iterator.remove() (safe)
+Iterator<String> it = names.iterator();
+while (it.hasNext()) {
+    if (it.next().equals("b")) {
+        it.remove();
+    }
+}
+
+// Fix 3: collect then removeAll
+List<String> toRemove = new ArrayList<>();
+for (String name : names) {
+    if (name.equals("b")) toRemove.add(name);
+}
+names.removeAll(toRemove);
+
+// Fix 4: Map — removeIf on entrySet or collect keys
+map.entrySet().removeIf(e -> e.getKey().equals("a"));
+
+// Fix 5: copy before iterating if you must modify
+for (String name : new ArrayList<>(names)) {
+    if (name.equals("b")) names.remove(name);
+}`,
+    steps: [
+      "Read the stack trace — it points to the iterator's next() call and the loop modifying the collection",
+      "Search the loop for collection.remove(), add(), clear(), put() inside the for-each body",
+      "Replace with removeIf(predicate) for bulk conditional removal",
+      "Or use Iterator and call iterator.remove() instead of collection.remove()",
+      "If modifying while iterating is needed, iterate over a copy: new ArrayList<>(collection)",
+      "For shared multi-threaded access, use ConcurrentHashMap or CopyOnWriteArrayList"
+    ],
+    faqs: [
+      {q: "Why does ConcurrentModificationException happen in single-threaded code?", a: "Despite the name, it is a fail-fast iterator check, not only concurrency. The iterator compares modCount before and after next(). Direct list.remove() bumps modCount, so the next call throws."},
+      {q: "Is it safe to remove via Iterator.remove()?", a: "Yes. Iterator.remove() updates the iterator's expectedModCount and the collection's modCount together, so the next hasNext()/next() does not throw."},
+      {q: "What about removing from a Map while iterating?", a: "Use map.entrySet().removeIf(entry -> ...) or collect keys in a list and call map.remove(key) after the loop. ConcurrentHashMap also supports entrySet().removeIf safely."},
+      {q: "Does ConcurrentModificationException mean threads are racing?", a: "Not necessarily. It happens in single-threaded code too. Real concurrent modification can also throw it or corrupt state — use ConcurrentHashMap / CopyOnWriteArrayList / synchronized blocks for shared collections."},
+      {q: "What is the best Java 8 replacement for remove-in-loop?", a: "collection.removeIf(item -> condition). It is concise, works on List, Set, and entrySet of Map. Use Iterator.remove when you need to inspect more state during removal."}
+    ],
+    related: ['java-arrayindexoutofboundsexception', 'java-nullpointerexception'],
+    deepDive: [
+      {
+        heading: 'Fail-fast iterators and modCount',
+        blocks: [
+          "ArrayList.Itr stores expectedModCount = modCount at creation. On next(), it checks `if (modCount != expectedModCount) throw new ConcurrentModificationException()`.",
+          "Calling `list.remove(x)` increments modCount via ArrayList.remove. The iterator's expectedModCount is stale, so the next `next()` fails. `iterator.remove()` increments expectedModCount too."
+        ]
+      },
+      {
+        heading: 'removeIf vs Iterator.remove',
+        blocks: [
+          "`list.removeIf(predicate)` is implemented with an internal iterator and batch removes — no CME, fastest for conditional removal. Available since Java 8.",
+          "`Iterator.remove()` is ideal when you need to do extra work per removed item (logging, counters, dependent state updates). Both avoid CME."
+        ]
+      },
+      {
+        heading: 'Map iteration traps',
+        blocks: [
+          "In `for (String k : map.keySet()) { map.remove(k); }`, removing from the map changes modCount. keySet()'s iterator throws CME on the next iteration.",
+          "Safe options: `map.entrySet().removeIf(e -> ...)`, collect keys (`new ArrayList<>(map.keySet())`) then remove, or use `ConcurrentHashMap` (weakly consistent iterator, no CME)."
+        ]
+      },
+      {
+        heading: 'Concurrency vs fail-fast: what to use',
+        blocks: [
+          "For multiple threads mutating a List, CopyOnWriteArrayList (reads fast, writes copy) or Collections.synchronizedList. For Map, ConcurrentHashMap.",
+          "CopyOnWriteArrayList iterators never throw CME, but iterate over a snapshot — mutations during iteration are not visible until the next iterator. Choose based on read/write ratio."
+        ]
+      }
+    ],
+    searchKeywords: ["java concurrentmodificationexception", "java util concurrentmodificationexception", "concurrent modification exception java", "fix concurrentmodificationexception", "java list remove in loop"]
+  },
+  {
+    slug: 'java-stackoverflowerror',
+    title: "Fix Java: java.lang.StackOverflowError",
+    exactMessage: `Exception in thread "main" java.lang.StackOverflowError`,
+    metaTitle: "Fix Java StackOverflowError (Recursion Limit)",
+    metaDescription: "Fix java.lang.StackOverflowError in Java. Find infinite recursion, missing base cases, recursive getters or circular JSON serialization with real code.",
+    shortAnswer: "Java StackOverflowError means the call stack ran out of space — almost always infinite or too-deep recursion. Fix the missing/unreachable base case, convert deep recursion to an iterative loop, or break circular references in toString/getters/JSON serialization.",
+    cause: "Each method call pushes a stack frame onto the thread's stack (default ~512KB–1MB, set by -Xss). Deep or infinite recursion fills it and the JVM throws StackOverflowError (an Error). Common causes: missing base case, wrong termination condition, mutual recursion (A->B->A), accidental recursion in getters/toString/hashCode, or circular object graphs in Jackson/Gson/Lombok.",
+    badCode: `// Wrong 1: recursion with no base case
+public int count(int n) {
+    return count(n + 1); // infinite recursion -> StackOverflowError
+}
+
+// Wrong 2: base case never reached
+public int factorial(int n) {
+    if (n == 0) return 1;
+    return n * factorial(n); // forgot n - 1
+}
+
+// Wrong 3: recursive toString on circular object graph
+@Override
+public String toString() {
+    return "Node: " + this.toString();
+}
+
+// Wrong 4: mutual recursion A -> B -> A
+public int a(int n) { return b(n); }
+public int b(int n) { return a(n); }`,
+    goodCode: `// Fix 1: add a base case
+public int count(int n) {
+    if (n >= 1000) return n;
+    return count(n + 1);
+}
+
+// Fix 2: correct the recursive step
+public int factorial(int n) {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}
+
+// Fix 3: convert deep recursion to iteration
+public int sum(int n) {
+    int total = 0;
+    for (int i = 1; i <= n; i++) total += i;
+    return total;
+}
+
+// Fix 4: break circular references in serialization
+// Jackson: @JsonIgnore on parent/back reference
+// Lombok: @ToString.Exclude / @EqualsAndHashCode.Exclude
+// Or use iterative tree traversal with an explicit stack
+
+// Fix 5: increase stack size only for proven deep recursion
+// java -Xss2m Main`,
+    steps: [
+      "Read the stack trace — look for the repeating method name (thousands of identical frames)",
+      "Find the recursive call in that method and check the base case exists and is reachable",
+      "If it is mutual recursion, add a terminating condition in both methods",
+      "If it is toString/getter/hashCode recursion, break the cycle with @JsonIgnore or a visited set",
+      "For genuinely deep trees, replace recursion with an iterative loop using an explicit stack",
+      "Only as a last resort, increase -Xss for the affected thread (e.g. -Xss2m)"
+    ],
+    faqs: [
+      {q: "How many calls cause StackOverflowError in Java?", a: "Typically a few thousand to ~10,000-20,000 frames depending on frame size and -Xss (default ~1MB). Small methods allow more frames; methods with many locals allow fewer."},
+      {q: "What is the difference between StackOverflowError and OutOfMemoryError?", a: "StackOverflowError is call stack (thread stack) exhaustion — deep recursion. OutOfMemoryError: Java heap space is heap exhaustion — too many live objects. Different flags (-Xss vs -Xmx)."},
+      {q: "Why does my tree/JSON serialization cause this?", a: "Parent-child bidirectional references cause infinite loops in toString, hashCode, equals, or JSON serialization. Break the loop with @JsonIgnore/@JsonManagedReference or skip the back-reference field."},
+      {q: "Does increasing -Xss always fix it?", a: "No — it delays the crash. Infinite recursion will still overflow, just after more frames. Fix the termination condition. Use -Xss only for legitimately deep but bounded recursion."},
+      {q: "Can StackOverflowError happen in native code?", a: "Yes — JNI/native recursion can trigger a native stack overflow, which crashes the JVM (SIGSEGV) rather than throwing Java StackOverflowError. Check hs_err_pid logs for 'C [lib...]' frames."}
+    ],
+    related: ['java-nullpointerexception', 'java-outofmemoryerror-java-heap-space'],
+    deepDive: [
+      {
+        heading: 'Stack frames and -Xss',
+        blocks: [
+          "Each call creates a frame holding locals, operand stack, return address. The thread stack size is set by -Xss (default 512KB-1MB on Linux). Deep recursion fills it.",
+          "Check the stack: `java -XX:+PrintFlagsFinal -version | grep ThreadStackSize`. In containers, keep it reasonable (512k-1m) and fix recursion rather than raising it."
+        ]
+      },
+      {
+        heading: 'Missing or unreachable base case',
+        blocks: [
+          "A base case must both exist and be reachable. `factorial(n)` calling `factorial(n)` never reaches n==0; `factorial(n)` with `if (n < 0) return 1` and n positive also never ends.",
+          "Debug by adding a depth parameter: `count(int n, int depth) { if (depth > 100) throw new IllegalStateException(\"depth=\" + depth); ... }`. That prints the path quickly."
+        ]
+      },
+      {
+        heading: 'toString, hashCode, Lombok and Jackson loops',
+        blocks: [
+          "Bidirectional JPA entities (User -> Orders -> User) or tree nodes (parent <-> child) cause infinite loops in `toString()`, `hashCode()`, Jackson serialization, and Lombok @Data/@ToString.",
+          "Fix: `@JsonIgnore` on one side, `@ToString.Exclude` / `@EqualsAndHashCode.Exclude` in Lombok, or manual `toString` excluding back-references. Jackson: `@JsonManagedReference` / `@JsonBackReference`."
+        ]
+      },
+      {
+        heading: 'Iterative replacement for deep recursion',
+        blocks: [
+          "Any recursion can be rewritten with an explicit stack: `Deque<Node> stack = new ArrayDeque<>(); stack.push(root); while (!stack.isEmpty()) { Node n = stack.pop(); ... }`.",
+          "For file system walks, tree traversal, JSON parsing, graph DFS — use iterative versions when depth depends on user/external data (could be 100,000 deep)."
+        ]
+      }
+    ],
+    searchKeywords: ["java stackoverflowerror", "java lang stackoverflowerror", "fix stackoverflowerror", "java infinite recursion", "stack overflow error java"]
+  },
+  {
+    slug: 'java-inputmismatchexception',
+    title: "Fix Java: java.util.InputMismatchException",
+    exactMessage: `Exception in thread "main" java.util.InputMismatchException`,
+    metaTitle: "Fix Java InputMismatchException (Scanner Input)",
+    metaDescription: "Fix java.util.InputMismatchException in Java. Check hasNextInt(), read as String with validation and clear the Scanner newline buffer with real code.",
+    shortAnswer: "Java InputMismatchException is thrown by Scanner when the input token cannot be parsed as the requested type — e.g. nextInt() when the user entered 'abc' or '12.5'. Fix it by checking hasNextInt() first, reading as String and parsing with validation, or clearing the leftover newline after nextInt().",
+    cause: "Scanner.nextInt(), nextDouble() etc. parse the next token from the input buffer. If the token does not match the type, Scanner throws InputMismatchException and leaves the bad token in the buffer. Common triggers: text where a number was expected, a decimal for int, or mixing nextInt() with nextLine() (nextInt leaves the newline).",
+    badCode: `// Wrong 1: no validation before reading an int
+Scanner sc = new Scanner(System.in);
+System.out.print("Enter age: ");
+int age = sc.nextInt(); // user types "abc" -> InputMismatchException
+
+// Wrong 2: decimal input for nextInt()
+int count = sc.nextInt(); // user types "12.5" -> InputMismatchException
+
+// Wrong 3: nextInt() + nextLine() newline trap
+int n = sc.nextInt();
+String name = sc.nextLine(); // consumes leftover newline -> empty string
+
+// Wrong 4: parsing a whole line as int without trim
+int x = Integer.parseInt(sc.nextLine()); // "42 " with spaces -> NumberFormatException`,
+    goodCode: `// Fix 1: check hasNextInt before reading
+Scanner sc = new Scanner(System.in);
+if (sc.hasNextInt()) {
+    int age = sc.nextInt();
+} else {
+    System.out.println("Invalid number: " + sc.next());
+}
+
+// Fix 2: read as String and parse safely
+String raw = sc.nextLine().trim();
+try {
+    int age = Integer.parseInt(raw);
+} catch (NumberFormatException e) {
+    System.out.println("Please enter digits only");
+}
+
+// Fix 3: consume the newline after nextInt
+int n = sc.nextInt();
+sc.nextLine(); // clear the trailing newline
+String name = sc.nextLine();
+
+// Fix 4: loop until valid input
+int age;
+while (true) {
+    System.out.print("Enter age: ");
+    if (sc.hasNextInt()) {
+        age = sc.nextInt();
+        sc.nextLine();
+        break;
+    } else {
+        System.out.println("Not a number, try again");
+        sc.nextLine();
+    }
+}
+
+// Fix 5: read all lines with BufferedReader for full control
+BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
+int value = Integer.parseInt(br.readLine().trim());`,
+    steps: [
+      "Read the error — it happens on the nextInt()/nextDouble() call",
+      "Check hasNextInt()/hasNextDouble() before calling the typed next method",
+      "If mixing nextInt() and nextLine(), add sc.nextLine() to consume the newline",
+      "Better: read the whole line with nextLine() and parse with Integer.parseInt inside try/catch",
+      "Loop until valid input instead of crashing on bad input",
+      "For large input, use BufferedReader + split instead of Scanner for performance"
+    ],
+    faqs: [
+      {q: "Why does Scanner throw InputMismatchException instead of returning null?", a: "Scanner is designed to throw on type mismatch so callers notice bad input. Use hasNextInt()/hasNextDouble() to check first, or catch the exception."},
+      {q: "Why is my nextLine() empty after nextInt()?", a: "nextInt() reads only the number, leaving the newline character in the buffer. The following nextLine() reads that leftover newline and returns an empty string. Add sc.nextLine() after nextInt()."},
+      {q: "What is the difference between InputMismatchException and NumberFormatException?", a: "InputMismatchException is thrown by Scanner when a token does not match nextInt()/nextDouble(). NumberFormatException is thrown by Integer.parseInt/Long.parseLong on a malformed string. Different entry points, similar cause."},
+      {q: "How do I read a full line with spaces using Scanner?", a: "Use sc.nextLine() instead of next(). next() returns only one token (space-delimited). nextLine() returns the entire line."},
+      {q: "Is Scanner slow for competitive programming?", a: "Yes — Scanner is slow for millions of inputs. Use BufferedReader + StringTokenizer or read all bytes and parse. Scanner is fine for small CLI input and learning."}
+    ],
+    related: ['java-numberformatexception', 'java-nullpointerexception'],
+    deepDive: [
+      {
+        heading: 'Token buffer vs nextLine',
+        blocks: [
+          "Scanner splits input by whitespace for next()/nextInt()/nextDouble(), but nextLine() reads until newline — including any leftover newline from a previous nextInt().",
+          "Rule: after any typed nextX() call, call nextLine() once before reading text with nextLine(). Or read everything with nextLine() and parse manually."
+        ]
+      },
+      {
+        heading: 'hasNextX vs try/catch',
+        blocks: [
+          "`if (sc.hasNextInt()) { int x = sc.nextInt(); }` avoids the exception. If false, consume the bad token with `sc.next()` so the loop can continue.",
+          "Try/catch around nextInt works too: `try { x = sc.nextInt(); } catch (InputMismatchException e) { sc.nextLine(); }` — the nextLine clears the bad token from the buffer."
+        ]
+      },
+      {
+        heading: 'Input validation loop pattern',
+        blocks: [
+          "Standard robust CLI pattern: `while (!sc.hasNextInt()) { System.out.println(\"Enter a number\"); sc.next(); } int n = sc.nextInt();`. It waits until a valid int token arrives.",
+          "For line-based validation (allowing decimals, commas, etc.), read with nextLine() and parse with Integer.parseInt/Double.parseDouble inside try/catch — full control over error messages."
+        ]
+      },
+      {
+        heading: 'Scanner vs BufferedReader',
+        blocks: [
+          "Scanner is convenient for tokens and typed reads but slower (regex-based tokenizer). BufferedReader + StringTokenizer is faster and common in competitive programming.",
+          "BufferedReader.readLine() returns String or null at EOF; parse with Integer.parseInt(line.trim()) and catch NumberFormatException. For very large input, use BufferedInputStream + custom parser."
+        ]
+      }
+    ],
+    searchKeywords: ["java inputmismatchexception", "java util inputmismatchexception", "fix inputmismatchexception", "scanner nextint error", "java scanner input error"]
+  },
+  {
+    slug: 'java-filenotfoundexception',
+    title: "Fix Java: java.io.FileNotFoundException",
+    exactMessage: `java.io.FileNotFoundException: config.properties (No such file or directory)`,
+    metaTitle: "Fix Java FileNotFoundException (File Path & Classpath)",
+    metaDescription: "Fix java.io.FileNotFoundException in Java. Use absolute paths, debug user.dir, load resources via getResourceAsStream and fix permissions with real code.",
+    shortAnswer: "Java FileNotFoundException means the file path does not exist or cannot be opened — wrong relative path, wrong working directory, missing file, or directory permissions. Debug with Paths.get(\"...\").toAbsolutePath(), load bundled resources with getResourceAsStream(), and verify file permissions.",
+    cause: "FileInputStream, FileReader, and Files.newInputStream throw FileNotFoundException when the file is missing, is a directory, or lacks read permission. The top gotcha is relative paths: Java resolves them against System.getProperty(\"user.dir\") — the directory where java started — which differs from the project root in IDEs, systemd, or Docker.",
+    badCode: `// Wrong 1: relative path resolves to working dir, not project root
+FileInputStream in = new FileInputStream("config.properties");
+// FileNotFoundException when started from another directory
+
+// Wrong 2: resource inside JAR looked up on filesystem
+File f = new File("src/main/resources/data.json");
+// works in IDE, fails when packaged in a JAR
+
+// Wrong 3: path points to a directory or missing permissions
+FileReader fr = new FileReader("/var/lib/app"); // directory -> FileNotFoundException
+
+// Wrong 4: missing file after deploy / typo in filename
+new FileReader("uploads/123.png");`,
+    goodCode: `// Fix 1: debug with absolute path and working directory
+Path p = Paths.get("config.properties").toAbsolutePath();
+System.out.println("Looking at: " + p);
+System.out.println("Working dir: " + System.getProperty("user.dir"));
+
+// Fix 2: load classpath resources from JAR
+try (InputStream in = MyClass.class.getResourceAsStream("/data.json")) {
+    if (in == null) throw new IllegalStateException("resource not found");
+    // read stream
+}
+
+// Fix 3: explicit path + existence check + try-with-resources
+Path file = Path.of("/etc/myapp/config.properties");
+if (!Files.exists(file)) {
+    throw new IllegalStateException("Missing config: " + file);
+}
+try (BufferedReader br = Files.newBufferedReader(file)) {
+    String line;
+    while ((line = br.readLine()) != null) {
+        // process line
+    }
+}
+
+// Fix 4: check permissions on Linux
+// ls -l /path/to/file   -> the Java user needs r-- on file, x on dirs
+
+// Fix 5: for user uploads, resolve under a configured base dir
+Path uploads = Path.of(System.getProperty("user.home"), "app-uploads");
+Files.createDirectories(uploads);
+Path target = uploads.resolve("123.png").normalize();
+if (!target.startsWith(uploads)) throw new SecurityException("path traversal");`,
+    steps: [
+      "Read the exception — it names the exact path Java tried to open",
+      "Print the absolute path and working directory: Paths.get(name).toAbsolutePath() and System.getProperty(\"user.dir\")",
+      "Check file existence: ls -l <path> (is it a directory? permissions?)",
+      "For files bundled with the app, move them to src/main/resources and use getResourceAsStream(\"/name\")",
+      "For external config, use an absolute path from env/property, not a relative one",
+      "Verify Linux permissions: the Java process user needs read permission on the file and execute on parent directories"
+    ],
+    faqs: [
+      {q: "Why does FileNotFoundException happen in IDE but not when running the JAR?", a: "In the IDE, user.dir is usually the project root, so relative paths like src/main/resources/data.json work. In a JAR, resources are inside the archive and must be loaded with getResourceAsStream, not new File."},
+      {q: "How do I find the working directory in Java?", a: "System.getProperty(\"user.dir\") or Paths.get(\"\").toAbsolutePath(). In systemd services and Docker, it is often / or the WorkingDirectory you configured — not where your code sits."},
+      {q: "What is the difference from NoSuchFileException?", a: "FileNotFoundException is the older IOException thrown by FileInputStream/FileReader. Files.newInputStream throws NoSuchFileException (java.nio). Both mean the path does not exist."},
+      {q: "How do I read a file from the classpath?", a: "Use MyClass.class.getResourceAsStream(\"/path/in/resources\") for reading streams (works inside JAR). For URLs: MyClass.class.getResource(\"/file\").toURI() then Paths.get(uri)."},
+      {q: "Why does it say 'Permission denied' sometimes?", a: "If the file exists but the Java process user cannot read it (or cannot traverse a parent directory), FileNotFoundException is thrown with 'Permission denied' in the message. Check ls -l and directory +x bits."}
+    ],
+    related: ['java-classnotfoundexception', 'java-nullpointerexception'],
+    deepDive: [
+      {
+        heading: 'user.dir: the relative path trap',
+        blocks: [
+          "Relative paths are resolved against `System.getProperty(\"user.dir\")`, the directory from which the JVM was started. In IntelliJ it defaults to project root; in systemd it is `/` unless WorkingDirectory= is set; in Docker it is WORKDIR or `/`.",
+          "Fix: log `Paths.get(\"config.properties\").toAbsolutePath()` on startup. Or read a base directory from an env var and resolve everything against it: `Path.of(System.getenv(\"APP_HOME\"), \"config.properties\")`."
+        ]
+      },
+      {
+        heading: 'Classpath resources: getResourceAsStream',
+        blocks: [
+          "Files under `src/main/resources` end up inside the JAR at the classpath root. `new File(\"src/main/resources/data.json\")` works in the IDE but fails in a packaged JAR.",
+          "Use `MyClass.class.getResourceAsStream(\"/data.json\")` (leading slash = classpath root) for streams. For reading via Path: `Paths.get(MyClass.class.getResource(\"/data.json\").toURI())`."
+        ]
+      },
+      {
+        heading: 'File vs directory vs permissions',
+        blocks: [
+          "FileInputStream on a directory throws FileNotFoundException (Is a directory). On a file without read permission, it throws with Permission denied in the message.",
+          "Check with `ls -l /path/file`, `namei -l /path/file`. The Java user needs r on the file and x on every parent directory. In Docker/systemd, the service user (e.g. www-data) may differ from your shell user."
+        ]
+      },
+      {
+        heading: 'try-with-resources and NIO',
+        blocks: [
+          "Always use try-with-resources so streams close on exceptions: `try (BufferedReader br = Files.newBufferedReader(path)) { ... }`. Leaked streams cause too many open files later.",
+          "NIO alternatives: `Files.readString(path)` (Java 11+), `Files.lines(path)` for streaming lines, `Files.newInputStream(path)`. They throw IOException/NoSuchFileException with better messages."
+        ]
+      }
+    ],
+    searchKeywords: ["java filenotfoundexception", "java io filenotfoundexception", "fix filenotfoundexception", "java file not found", "java read file error"]
   }
+
 ];
