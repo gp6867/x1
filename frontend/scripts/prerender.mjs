@@ -237,6 +237,11 @@ const ROUTE_MAP = {
   '/linux-errors/linux-ssl-certificate-problem': '/linux-errors/linux-ssl-certificate-problem',
   '/linux-errors/linux-apt-could-not-get-lock': '/linux-errors/linux-apt-could-not-get-lock',
   '/linux-errors/linux-cron-job-not-running': '/linux-errors/linux-cron-job-not-running',
+  '/linux-errors/linux-user-not-in-sudoers': '/linux-errors/linux-user-not-in-sudoers',
+  '/linux-errors/linux-too-many-open-files': '/linux-errors/linux-too-many-open-files',
+  '/linux-errors/linux-git-dubious-ownership': '/linux-errors/linux-git-dubious-ownership',
+  '/linux-errors/linux-exec-format-error': '/linux-errors/linux-exec-format-error',
+  '/linux-errors/linux-network-is-unreachable': '/linux-errors/linux-network-is-unreachable',
 };
 
 const PORT = 4173;

@@ -1508,6 +1508,491 @@ $ systemctl status cron`,
       }
     ],
     searchKeywords: ["linux cron job not running", "cron job not executing", "bad interpreter no such file or directory cron", "crontab not working", "cron path issue"]
+  },
+  {
+    slug: 'linux-user-not-in-sudoers',
+    title: "Fix Linux: user is not in the sudoers file",
+    exactMessage: `deploy is not in the sudoers file. This incident will be reported.`,
+    metaTitle: "Fix Linux: User Is Not in the Sudoers File",
+    metaDescription: "Fix 'user is not in the sudoers file'. Add the user to the sudo or wheel group, edit sudoers safely with visudo, and configure NOPASSWD with real commands.",
+    shortAnswer: "Linux 'user is not in the sudoers file' means the user is not allowed to run sudo. On Debian/Ubuntu, add the user to the sudo group as root (usermod -aG sudo username). On RHEL/Fedora, add to wheel. Or add a rule with visudo - never edit /etc/sudoers directly. Log out and back in for the group change to apply.",
+    cause: "sudo checks /etc/sudoers and /etc/sudoers.d to decide who may run commands as root. Membership in the sudo group (Debian/Ubuntu) or wheel group (RHEL/Fedora) is granted via a sudoers rule. If the user is in neither, sudo prints this message and logs the attempt as an incident. Common causes: a newly created user not added to the group, a cloud image with a custom user, a container running as non-root, or a sudoers edit that removed the group rule.",
+    badCode: `# Wrong 1: new user never added to sudo group
+$ sudo whoami
+[sudo] password for deploy:
+deploy is not in the sudoers file. This incident will be reported.
+
+# Wrong 2: RHEL/Fedora - user not in wheel
+$ sudo dnf update
+user is not in the sudoers file.
+
+# Wrong 3: editing /etc/sudoers directly with vim
+$ sudo vim /etc/sudoers   # dangerous - a syntax error can break sudo
+# and the user is still not listed
+
+# Wrong 4: added to group but did not re-login
+$ usermod -aG sudo deploy
+$ sudo whoami   # old session still lacks the group
+user is not in the sudoers file.`,
+    goodCode: `# Fix 1: Debian/Ubuntu - as root, add to sudo group
+# (use su or console as root)
+$ su -
+# usermod -aG sudo deploy
+# id deploy   # should list sudo in groups
+
+# Fix 2: RHEL/Fedora - add to wheel
+# usermod -aG wheel deploy
+
+# Fix 3: add a specific sudoers rule with visudo
+$ sudo visudo -f /etc/sudoers.d/deploy
+# deploy ALL=(ALL:ALL) ALL
+# or passwordless:
+# deploy ALL=(ALL) NOPASSWD: ALL
+
+# Fix 4: verify syntax and permissions
+$ sudo visudo -c          # check syntax
+$ ls -l /etc/sudoers /etc/sudoers.d/deploy
+
+# Fix 5: re-login or start a new session to pick up the group
+$ newgrp sudo
+$ groups
+$ sudo whoami`,
+    steps: [
+      "Read the error — it names the user that lacks sudo rights",
+      "On Debian/Ubuntu switch to root (su -) and add the user to sudo: usermod -aG sudo username",
+      "On RHEL/Fedora add to wheel: usermod -aG wheel username",
+      "For per-user rules, edit with visudo -f /etc/sudoers.d/username — never edit /etc/sudoers directly",
+      "Validate the sudoers syntax: sudo visudo -c",
+      "Re-login (or run newgrp sudo) so the new group membership takes effect"
+    ],
+    faqs: [
+      {q: "Why do I need to re-login after adding to sudo group?", a: "Group membership is read at login. The current shell still has the old group list. Log out and back in, or run newgrp sudo to start a shell with the new group."},
+      {q: "How do I add a user to sudoers without logging out?", a: "Run newgrp sudo in the current terminal (opens a subshell with the group). Or use su - username to start a fresh login session for that user."},
+      {q: "Why is editing /etc/sudoers directly dangerous?", a: "A syntax error in /etc/sudoers can break sudo for everyone — including root — locking you out of admin access. Always use visudo (it validates before saving) or drop files in /etc/sudoers.d/."},
+      {q: "What is the difference between sudo and wheel groups?", a: "Debian/Ubuntu default sudoers grants sudo to members of group sudo (%sudo ALL=(ALL:ALL) ALL). RHEL/Fedora grants it to group wheel. Use the group that exists on your distro."},
+      {q: "How do I allow passwordless sudo for a user?", a: "Create /etc/sudoers.d/username with: username ALL=(ALL) NOPASSWD: ALL. Use visudo -f to edit. Note: NOPASSWD removes the password prompt — use only for CI/deploy users and restrict allowed commands where possible."}
+    ],
+    related: ['linux-permission-denied', 'linux-ssh-permission-denied-publickey'],
+    deepDive: [
+      {
+        heading: 'How sudo decides who is allowed',
+        blocks: [
+          "sudo reads /etc/sudoers and every file in /etc/sudoers.d/. The default on Ubuntu includes `%sudo ALL=(ALL:ALL) ALL` — any member of the sudo group can run commands as root. On RHEL it is `%wheel ALL=(ALL) ALL`.",
+          "Run `sudo -l -U username` (as root) to see what a user is allowed. `id username` shows the groups the user currently belongs to."
+        ]
+      },
+      {
+        heading: 'visudo vs editing /etc/sudoers directly',
+        blocks: [
+          "visudo locks the file and runs a syntax check on save. A typo in a direct edit can make sudo unusable, leaving you unable to administer the machine. Use `visudo` or `visudo -f /etc/sudoers.d/username` for drop-in rules.",
+          "Drop-in files in /etc/sudoers.d/ must have mode 440 and no dot in the filename (sudo ignores files with a '.'). `sudo visudo -c` validates all of them."
+        ]
+      },
+      {
+        heading: 'Group membership: why re-login is needed',
+        blocks: [
+          "The kernel associates a session with the groups from login time. `usermod -aG sudo deploy` updates /etc/group, but an existing SSH session does not see the new group. `id` still shows the old groups.",
+          "Fix: log out and back in, or use `newgrp sudo` (spawns a shell with the updated group). Verify with `groups` or `id`."
+        ]
+      },
+      {
+        heading: 'NOPASSWD and least privilege',
+        blocks: [
+          "`deploy ALL=(ALL) NOPASSWD: ALL` removes the password prompt — needed for CI/CD deploys but powerful. Prefer limiting to specific commands: `deploy ALL=(root) NOPASSWD: /bin/systemctl restart myapp`.",
+          "Check every allowed command with `sudo -l`. Audit /etc/sudoers.d periodically — stale NOPASSWD rules are a common escalation path."
+        ]
+      }
+    ],
+    searchKeywords: ["user is not in the sudoers file", "sudoers file fix", "add user to sudoers", "ubuntu sudoers error", "linux sudo permission denied"]
+  },
+  {
+    slug: 'linux-too-many-open-files',
+    title: "Fix Linux: Too many open files (ulimit -n)",
+    exactMessage: `socket(): Too many open files`,
+    metaTitle: "Fix Linux: Too Many Open Files (ulimit -n)",
+    metaDescription: "Fix Linux 'Too many open files'. Raise ulimit -n, set limits.conf and systemd LimitNOFILE, and find leaked file descriptors with lsof and /proc/PID/fd.",
+    shortAnswer: "Linux 'Too many open files' means a process hit its file descriptor limit (ulimit -n, default often 1024). Fix by raising the limit for the shell (ulimit -n 65535), permanently in /etc/security/limits.conf (soft/hard nofile), for systemd services with LimitNOFILE=, or by fixing the leak found with lsof -p PID.",
+    cause: "Each open file, socket, pipe and eventfd consumes a file descriptor. The per-process soft limit (ulimit -Sn, default 1024 on many distros) and hard limit (ulimit -Hn) cap them. The kernel-wide limit is fs.file-max. When a process opens more than its soft limit, new open()/socket()/accept() calls fail with EMFILE 'Too many open files'. Leaks (unclosed files, sockets not closed, connections not released) and high concurrency (web server, DB pool) are the usual reasons.",
+    badCode: `# Wrong 1: default soft limit 1024 too low for a web server
+$ ulimit -n
+1024
+# under load:
+socket(): Too many open files
+
+# Wrong 2: raised only in the current shell
+$ ulimit -n 65535
+$ sudo systemctl restart nginx   # service still runs with old limit
+
+# Wrong 3: only raised soft limit, hard limit still 1024
+$ ulimit -Sn 4096
+ulimit: open files: cannot modify limit: Operation not permitted
+
+# Wrong 4: leak - app opens files/sockets and never closes
+$ ls /proc/12345/fd | wc -l
+64000
+# over hours the count grows until EMFILE`,
+    goodCode: `# Fix 1: check soft and hard limits
+$ ulimit -Sn
+$ ulimit -Hn
+
+# Fix 2: raise for the current shell (up to the hard limit)
+$ ulimit -n 65535
+
+# Fix 3: permanent per-user limit in /etc/security/limits.conf
+# /etc/security/limits.conf
+# * soft nofile 65535
+# * hard nofile 65535
+# (or for a specific user: deploy soft nofile 65535)
+# changes apply after re-login
+
+# Fix 4: systemd services - LimitNOFILE in the unit
+# /etc/systemd/system/nginx.service.d/override.conf
+# [Service]
+# LimitNOFILE=65535
+$ sudo systemctl daemon-reload
+$ sudo systemctl restart nginx
+$ cat /proc/$(pidof nginx | awk '{print $1}')/limits | grep 'open files'
+
+# Fix 5: check the kernel-wide limit
+$ sysctl fs.file-max
+$ sudo sysctl -w fs.file-max=2097152
+
+# Fix 6: find the leak for a running process
+$ ls /proc/<pid>/fd | wc -l
+$ sudo lsof -p <pid> | wc -l
+$ sudo lsof -p <pid> | grep -E 'socket|REG' | sort | uniq -c | sort -rn | head`,
+    steps: [
+      "Read the error — it names the call that failed (socket(), open(), accept())",
+      "Check the current limit: ulimit -Sn and ulimit -Hn (soft vs hard)",
+      "Raise for the current shell: ulimit -n 65535 (must be <= hard limit)",
+      "Make it permanent in /etc/security/limits.conf (soft/hard nofile) and re-login",
+      "For daemons, set LimitNOFILE in the systemd unit and daemon-reload + restart",
+      "If the limit was already high, find the leak: lsof -p PID | wc -l and /proc/PID/fd"
+    ],
+    faqs: [
+      {q: "What is the difference between soft and hard ulimit?", a: "Soft limit (ulimit -Sn) is what the process gets by default; hard limit (ulimit -Hn) is the ceiling a process can raise to. Users cannot raise above the hard limit without root. Set both in limits.conf."},
+      {q: "Why does systemd ignore /etc/security/limits.conf?", a: "limits.conf is applied by PAM at login sessions. systemd starts services directly, not through PAM. Use LimitNOFILE=65535 in the unit file (or a drop-in) instead."},
+      {q: "How do I find which process is leaking file descriptors?", a: "ls /proc/PID/fd | wc -l shows the count. sudo lsof -p PID lists what is open. A growing socket count often means HTTP connections are not closed/reused; growing REG count means files are not closed."},
+      {q: "What is fs.file-max?", a: "The kernel-wide maximum number of open files across all processes. If it is reached, the whole system gets Too many open files. Check with sysctl fs.file-max; raise with sysctl -w fs.file-max=2097152."},
+      {q: "Is 65535 a safe limit?", a: "For a busy web server or database, 65535 or 1048576 is common. Each open fd uses some kernel memory, so raising it does not cost user-space RAM until used. For services, set LimitNOFILE= and monitor actual usage."}
+    ],
+    related: ['linux-fork-cannot-allocate-memory', 'linux-killed-process-out-of-memory'],
+    deepDive: [
+      {
+        heading: 'Soft vs hard limits and limits.conf',
+        blocks: [
+          "ulimit -Sn is the soft limit (effective per process), ulimit -Hn is the hard limit (max the user can set). A shell can raise soft up to hard; only root or limits.conf can raise hard.",
+          "limits.conf applies to PAM login sessions. Entries: `* soft nofile 65535` and `* hard nofile 65535`. Re-login (or new SSH session) is required. Verify inside the new session with ulimit -n."
+        ]
+      },
+      {
+        heading: 'systemd LimitNOFILE for daemons',
+        blocks: [
+          "systemd units do not inherit limits.conf. Use a drop-in: /etc/systemd/system/nginx.service.d/override.conf with [Service] LimitNOFILE=65535. Then systemctl daemon-reload && systemctl restart nginx.",
+          "Verify the effective limit of the running process: cat /proc/PID/limits | grep 'open files'. It shows soft and hard limits for that process."
+        ]
+      },
+      {
+        heading: 'Finding the leak: lsof and /proc/PID/fd',
+        blocks: [
+          "ls /proc/PID/fd | wc -l counts open descriptors. sudo lsof -p PID shows the files, sockets, pipes. Group by type: lsof -p PID | grep socket | wc -l.",
+          "Common leaks: HTTP client not closing responses, DB connections not released, FileStream not closed, log files kept open across rotations. Code review the open/close pairs."
+        ]
+      },
+      {
+        heading: 'fs.file-max and high-scale servers',
+        blocks: [
+          "fs.file-max is the system-wide cap. Check sysctl fs.file-max. Raise: sysctl -w fs.file-max=2097152 and persist in /etc/sysctl.conf.",
+          "For high-concurrency proxies (nginx, Envoy) also check worker_connections (nginx) and fs.inotify.max_user_watches if using file watchers. Each layer has its own limit."
+        ]
+      }
+    ],
+    searchKeywords: ["linux too many open files", "ulimit -n too many open files", "emfile linux fix", "limits.conf nofile", "systemd limitnofile"]
+  },
+  {
+    slug: 'linux-git-dubious-ownership',
+    title: "Fix Git: detected dubious ownership in repository",
+    exactMessage: `fatal: detected dubious ownership in repository at '/srv/app'`,
+    metaTitle: "Fix Git: Detected Dubious Ownership in Repository",
+    metaDescription: "Fix Git 'detected dubious ownership in repository'. Chown the repo to your user or add safe.directory with real commands for Docker, sudo and mounted volumes.",
+    shortAnswer: "Git 2.35+ refuses to run in a repository owned by a different user (often root, Docker, or a mounted volume). Fix it by changing ownership: sudo chown -R $USER:$USER /path/to/repo, or mark the path safe: git config --global --add safe.directory /path/to/repo. Avoid safe.directory '*' in production.",
+    cause: "Git validates that the repository directory is owned by the current user before reading config, hooks or objects. This was added in Git 2.35 (CVE-2022-24765) to prevent a malicious repo owned by another local user from running code as you. If the repo is owned by root (after sudo operations, Docker volume mounts, or container UID mismatch), Git aborts with 'dubious ownership'.",
+    badCode: `# Wrong 1: repo owned by root after Docker or sudo
+$ git status
+fatal: detected dubious ownership in repository at '/srv/app'
+To add an exception for this directory, call:
+    git config --global --add safe.directory /srv/app
+
+# Wrong 2: mounted volume from container with different UID
+# host uid 1000, container uid 0 -> files owned by root
+
+# Wrong 3: CI runner as different user than repo owner
+# job runs as gitlab-runner, repo files owned by deploy -> dubious ownership
+
+# Wrong 4: blindly adding '*' on a shared server
+$ git config --global --add safe.directory '*'`,
+    goodCode: `# Fix 1: fix ownership (best for your own repos)
+$ sudo chown -R $USER:$USER /srv/app
+$ git status
+
+# Fix 2: mark one directory safe (when ownership cannot change)
+$ git config --global --add safe.directory /srv/app
+$ git status
+
+# Fix 3: system-wide for a shared deploy path
+$ sudo git config --system --add safe.directory /srv/app
+
+# Fix 4: Docker - run container as your UID
+$ docker run -u $(id -u):$(id -g) -v "$PWD/app:/app" ...
+
+# Fix 5: verify config
+$ git config --global --get-all safe.directory
+
+# Fix 6: restrict safe.directory to exact paths (no wildcard)
+$ git config --global --unset-all safe.directory
+$ git config --global --add safe.directory /srv/app`,
+    steps: [
+      "Read the error — it prints the exact repo path and the safe.directory command",
+      "Check ownership: ls -ld /srv/app and ls -l /srv/app/.git",
+      "If it is your repo, fix ownership: sudo chown -R $USER:$USER /srv/app",
+      "If ownership must stay (shared volume/container), add only that path: git config --global --add safe.directory /srv/app",
+      "For Docker, run as your UID: -u $(id -u):$(id -g) so files are owned by you",
+      "Never use safe.directory '*' on a multi-user server — it disables the protection globally"
+    ],
+    faqs: [
+      {q: "Why did Git start showing this after an update?", a: "Git 2.35 (2022) added the ownership check for CVE-2022-24765. Repos owned by another user were previously accepted; now Git refuses unless the path is listed in safe.directory."},
+      {q: "Is safe.directory safe?", a: "Yes for a specific path you trust. It tells Git to allow that directory even though the owner differs. Avoid '*' (all directories) — that re-opens the vulnerability on a shared machine."},
+      {q: "Why does this happen in Docker?", a: "Container processes often run as root (uid 0) while files on the mounted volume are owned by your host uid. Git sees a different owner and refuses. Fix: run the container with -u $(id -u):$(id -g) or chown inside the container to match."},
+      {q: "How do I fix it for WSL or mounted Windows drives?", a: "On /mnt/c mounts, ownership is often root or a virtual UID. Add the path to safe.directory: git config --global --add safe.directory /mnt/c/projects/repo. Do not chown huge mounted trees."},
+      {q: "Where is safe.directory stored?", a: "In your global gitconfig (~/.gitconfig) as a multi-value key. View with git config --global --get-all safe.directory. System-wide config is /etc/gitconfig (git config --system)."}
+    ],
+    related: ['linux-ssh-permission-denied-publickey', 'linux-permission-denied'],
+    deepDive: [
+      {
+        heading: 'Why Git 2.35 added the ownership check',
+        blocks: [
+          "CVE-2022-24765: on multi-user machines, a malicious local user could create a repo whose .git/config or hooks run code when another user runs git commands inside it. Git now checks that the repo owner matches the current user.",
+          "The error message explicitly suggests `git config --global --add safe.directory <path>`. That is the intended way to allow a trusted repo with a different owner."
+        ]
+      },
+      {
+        heading: 'chown vs safe.directory: which to use',
+        blocks: [
+          "If the repo is yours and ownership drifted (sudo edits, cp -r), chown -R $USER:$USER fixes it cleanly. This is the best fix for normal development repos.",
+          "If ownership cannot change (mounted volumes, container, shared deploy dir), add the exact path with safe.directory. Avoid safe.directory '*', which disables the protection for every repo."
+        ]
+      },
+      {
+        heading: 'Docker volumes and UID mismatch',
+        blocks: [
+          "Docker containers often run as root while the host user is 1000. Bind-mounted files become root-owned. Run containers as your user: docker run -u $(id -u):$(id -g), and set USER in the Dockerfile for images.",
+          "For docker-compose: user: '${UID}:${GID}' or build with matching UID. Check ownership on the host: ls -ln file — numeric UID reveals the mismatch."
+        ]
+      },
+      {
+        heading: 'CI/CD and shared servers',
+        blocks: [
+          "CI runners (GitLab Runner, GitHub Actions self-hosted) often run as a different user than the checkout owner. Add only the workspace path to safe.directory in the runner config or job setup, not '*'.",
+          "Check `git config --list --show-origin | grep safe` to see where safe.directory entries are defined (global vs system). Remove stale entries with --unset-all."
+        ]
+      }
+    ],
+    searchKeywords: ["git detected dubious ownership", "fatal detected dubious ownership in repository", "git safe.directory", "git dubious ownership docker", "git ownership fix"]
+  },
+  {
+    slug: 'linux-exec-format-error',
+    title: "Fix Linux: cannot execute binary file: Exec format error",
+    exactMessage: `bash: ./server: cannot execute binary file: Exec format error`,
+    metaTitle: "Fix Linux: Cannot Execute Binary File (Exec Format Error)",
+    metaDescription: "Fix Linux 'cannot execute binary file: Exec format error'. Check CPU architecture with file and uname -m, add a shebang for scripts, and use qemu or buildx.",
+    shortAnswer: "Linux 'Exec format error' means the kernel cannot recognize the file as an executable for this CPU. Usual causes: wrong architecture (ARM64 binary on x86_64 or vice versa), a script without a shebang line (#!), a truncated/empty file, or a CRLF shebang. Check with file ./binary and uname -m, then use the correct build, add #!/bin/bash, or run via qemu-user-static.",
+    cause: "The kernel reads the first bytes of an executable to identify the format (ELF magic, #! shebang, etc.). If the ELF architecture does not match uname -m (aarch64 vs x86_64), or a script has no #! line, or the file is corrupted, execve() fails with ENOEXEC and the shell prints Exec format error. Docker images built for the wrong platform and downloaded prebuilt binaries are frequent triggers.",
+    badCode: `# Wrong 1: ARM64 binary on x86_64
+$ ./app
+bash: ./app: cannot execute binary file: Exec format error
+$ file ./app
+./app: ELF 64-bit LSB executable, ARM aarch64
+
+# Wrong 2: script without shebang
+$ cat deploy.sh
+echo hello
+$ ./deploy.sh
+bash: ./deploy.sh: cannot execute binary file: Exec format error
+
+# Wrong 3: CRLF shebang from Windows
+$ head -1 deploy.sh | od -c
+0000000 / b i n / b a s h \\r \\n
+# /bin/bash with carriage return -> interpreter not found
+
+# Wrong 4: empty or truncated download
+$ ls -l app
+-rwxr-xr-x 1 user user 0 app`,
+    goodCode: `# Fix 1: check architecture and file type
+$ uname -m            # x86_64 or aarch64
+$ file ./app
+$ readelf -h ./app | grep -E 'Class|Machine'
+
+# Fix 2: add shebang to scripts (first line)
+#!/usr/bin/env bash
+# or:
+#!/bin/bash
+
+# Fix 3: strip CRLF
+$ sed -i 's/\\r$//' deploy.sh
+$ chmod +x deploy.sh
+
+# Fix 4: rebuild or obtain matching architecture
+# Docker: build with --platform
+$ docker buildx build --platform linux/amd64 -t app .
+$ docker run --platform linux/amd64 app
+
+# Fix 5: run foreign arch via qemu (binfmt registration)
+$ sudo apt install qemu-user-static binfmt-support
+$ ./arm64-binary   # now runs via qemu-aarch64`,
+    steps: [
+      "Run file ./binary — it prints the ELF architecture (x86-64, ARM aarch64, etc.)",
+      "Compare with uname -m — the binary architecture must match the host CPU",
+      "If it is a script, check the first line has a valid shebang (#!) and no CRLF",
+      "Strip CRLF: sed -i 's/\\r$//' script.sh and chmod +x script.sh",
+      "If the binary is for another architecture, rebuild for the target or use docker buildx --platform",
+      "To run foreign-arch binaries locally: install qemu-user-static and binfmt-support"
+    ],
+    faqs: [
+      {q: "How do I tell if a binary is for ARM or x86?", a: "Run file ./binary — it shows the architecture (x86-64, ARM aarch64). Or readelf -h ./binary | grep Machine (Advanced Micro Devices X86-64 vs AArch64)."},
+      {q: "Why does a script give Exec format error?", a: "The file has no shebang (#!) line at the top, or the shebang has Windows CRLF endings making the interpreter path invalid. Add #!/bin/bash and strip CRLF."},
+      {q: "Why does my Docker container fail with Exec format error?", a: "The image was built for a different platform than the host (e.g. arm64 image on amd64 host). Build with --platform linux/amd64 or run with --platform matching the host."},
+      {q: "Can I run an ARM binary on x86_64?", a: "Yes with qemu-user-static and binfmt_misc. Install qemu-user-static (and binfmt-support on older distros); the kernel then delegates foreign-arch ELF to qemu transparently."},
+      {q: "Is Exec format error the same as Permission denied?", a: "No. Permission denied means the file lacks +x or the mount is noexec. Exec format error means the file has +x but the kernel cannot parse it as an executable for this CPU."}
+    ],
+    related: ['linux-cannot-open-shared-object-file', 'bash-command-not-found'],
+    deepDive: [
+      {
+        heading: 'file, uname -m and readelf checks',
+        blocks: [
+          "`file ./binary` prints ELF 64-bit LSB executable, x86-64 (or ARM aarch64). `uname -m` prints the host CPU. If they do not match, that is Exec format error.",
+          "`readelf -h ./binary` shows the ELF header: Machine, Class. For scripts, `head -1 script.sh | od -c` reveals CRLF or missing shebang."
+        ]
+      },
+      {
+        heading: 'Shebang and CRLF for scripts',
+        blocks: [
+          "A shell/python script must start with `#!/bin/bash` or `#!/usr/bin/env python3`. Without it, executing ./script.sh is ambiguous and the kernel returns ENOEXEC.",
+          "Windows CRLF makes the shebang `/bin/bash\\r` — the interpreter does not exist, and older bash reports bad interpreter / Exec format error. Fix: sed -i 's/\\r$//' script.sh."
+        ]
+      },
+      {
+        heading: 'Docker platform mismatch',
+        blocks: [
+          "Images are architecture-specific. Pulling or building an arm64 image on an amd64 host (or vice versa) produces Exec format error when the entrypoint runs.",
+          "Use `docker buildx build --platform linux/amd64` for multi-arch builds. To run an arm64 container on amd64: `docker run --platform linux/arm64` (uses emulation via binfmt if installed)."
+        ]
+      },
+      {
+        heading: 'qemu-user-static and binfmt_misc',
+        blocks: [
+          "binfmt_misc lets the kernel delegate unknown binary formats to a userspace interpreter. qemu-user-static registers handlers for arm, aarch64, riscv64, etc.",
+          "Install: `sudo apt install qemu-user-static binfmt-support`. Then `./arm64-binary` runs transparently. Check registration with `ls /proc/sys/fs/binfmt_misc/`."
+        ]
+      }
+    ],
+    searchKeywords: ["cannot execute binary file exec format error", "linux exec format error", "bash exec format error", "docker exec format error", "arm binary on x86"]
+  },
+  {
+    slug: 'linux-network-is-unreachable',
+    title: "Fix Linux: Network is unreachable",
+    exactMessage: `connect: Network is unreachable`,
+    metaTitle: "Fix Linux: Network Is Unreachable (Routing)",
+    metaDescription: "Fix Linux 'Network is unreachable'. Check interface state and IP with ip addr, default route with ip route, restart NetworkManager or netplan, and fix DHCP.",
+    shortAnswer: "Linux 'Network is unreachable' means the kernel has no route to the destination — typically no default gateway or the interface has no IP address. Check ip addr (interface UP with IPv4?) and ip route (default via gateway?). Bring the interface up, renew DHCP, restart NetworkManager, or fix the default route.",
+    cause: "Before sending a packet, the kernel checks the routing table. If no route matches the destination (no default route and no specific route), it fails immediately with ENETUNREACH. Common causes: interface is DOWN or NO-CARRIER, no IP assigned (DHCP failed), default route missing or pointing to an unreachable gateway, netplan/NetworkManager misconfiguration, or an IPv4-only route with an IPv6 target.",
+    badCode: `# Wrong 1: interface has no IP
+$ ip -br addr
+eth0  DOWN
+$ ping 8.8.8.8
+connect: Network is unreachable
+
+# Wrong 2: no default route
+$ ip route
+$ curl https://example.com
+curl: (7) Failed to connect: Network is unreachable
+
+# Wrong 3: wrong gateway / subnet
+$ ip route
+default via 10.0.0.254 dev eth0
+# gateway is outside the subnet or dead
+
+# Wrong 4: netplan typo after reboot
+$ cat /etc/netplan/01-netcfg.yaml
+# wrong interface name or address`,
+    goodCode: `# Fix 1: check link and addresses
+$ ip -br link
+$ ip -br addr
+$ sudo ip link set eth0 up
+
+# Fix 2: request an IP via DHCP
+$ sudo dhclient -v eth0
+$ ip -4 addr show eth0
+
+# Fix 3: inspect and add the default route
+$ ip route
+$ sudo ip route add default via 192.168.1.1 dev eth0
+# temporary until reboot
+
+# Fix 4: restart NetworkManager / apply netplan
+$ sudo systemctl restart NetworkManager
+$ nmcli device status
+$ sudo netplan apply
+
+# Fix 5: verify connectivity
+$ ping -c 2 8.8.8.8
+$ ip route get 8.8.8.8`,
+    steps: [
+      "Check interface state and IP: ip -br link and ip -br addr (is the interface UP with an IPv4 address?)",
+      "Check the routing table: ip route (is there a default via gateway?)",
+      "Bring the interface up if down: sudo ip link set <iface> up",
+      "Request DHCP: sudo dhclient -v <iface> (or nmcli connection up)",
+      "Restart NetworkManager or apply netplan: systemctl restart NetworkManager / netplan apply",
+      "Verify with ping 8.8.8.8 and ip route get 8.8.8.8"
+    ],
+    faqs: [
+      {q: "What is the difference between Network is unreachable and Connection timed out?", a: "Network unreachable means the kernel has no route at all — the packet is not sent (ENETUNREACH). Timed out means the packet was sent but no reply came back. Routing is broken in the first case; firewall/drop in the second."},
+      {q: "Why does my cloud instance have no default route?", a: "The ENI/NIC may not have DHCP configured, or the subnet route table is missing 0.0.0.0/0 to the internet gateway. Check cloud console networking and whether the interface has an IP."},
+      {q: "How do I add a default route temporarily?", a: "sudo ip route add default via 192.168.1.1 dev eth0. This is not persistent — after reboot it disappears. For persistence use netplan/NetworkManager or /etc/network/interfaces."},
+      {q: "Why is my interface NO-CARRIER?", a: "The physical link is down — cable unplugged, VM NIC disconnected, or virtual switch port down. Check the VM/cloud console; ethtool eth0 can show link detected: yes/no."},
+      {q: "How do I see where a packet would go?", a: "ip route get 8.8.8.8 prints the chosen route and interface. If it says Network is unreachable, there is no matching route in the table."}
+    ],
+    related: ['linux-connection-timed-out', 'linux-dns-temporary-failure-name-resolution'],
+    deepDive: [
+      {
+        heading: 'ip addr and ip route: the routing table',
+        blocks: [
+          "`ip -br addr` shows interfaces and their IPs compactly. `ip route` shows the routing table — look for `default via <gateway> dev <iface>`. Without a default route, external destinations fail with Network is unreachable.",
+          "`ip route get 8.8.8.8` shows the exact route the kernel would use. If it errors with unreachable, there is no matching route — fix the default route or the interface IP."
+        ]
+      },
+      {
+        heading: 'DHCP failures and interface state',
+        blocks: [
+          "`ip -br link` shows UP/DOWN/NO-CARRIER. A NO-CARRIER interface has no physical link (VM NIC disconnected or cable). DOWN means administratively down — `sudo ip link set eth0 up`.",
+          "If UP but no IP, DHCP failed: `sudo dhclient -v eth0` or `nmcli connection up eth0`. Check logs with `journalctl -u NetworkManager` or `journalctl -u systemd-networkd`."
+        ]
+      },
+      {
+        heading: 'NetworkManager vs netplan configuration',
+        blocks: [
+          "Ubuntu server uses netplan YAML in /etc/netplan/ to generate NetworkManager or networkd config. Validate and apply: `sudo netplan try` (auto-reverts if connectivity is lost) or `sudo netplan apply`.",
+          "NetworkManager: `nmcli device status`, `nmcli connection show`. A typo in interface name or wrong gateway in netplan causes no-route after reboot."
+        ]
+      },
+      {
+        heading: 'Cloud and container route issues',
+        blocks: [
+          "In AWS/GCP/Azure, the subnet route table must have 0.0.0.0/0 to the internet gateway (public) or NAT gateway (private). Without it, instances have no default route even with an IP.",
+          "In Docker, containers without a network (`--network none`) have no routes at all. User-defined networks add a default gateway; check with `docker exec <c> ip route`."
+        ]
+      }
+    ],
+    searchKeywords: ["linux network is unreachable", "connect network is unreachable", "ubuntu network unreachable", "linux no default route", "ip route network unreachable"]
   }
 
 ];
