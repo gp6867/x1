@@ -205,6 +205,11 @@ const ROUTE_MAP = {
   '/php-errors/php-failed-to-open-stream-no-such-file': '/php-errors/php-failed-to-open-stream-no-such-file',
   '/php-errors/php-cannot-redeclare-function': '/php-errors/php-cannot-redeclare-function',
   '/php-errors/php-array-to-string-conversion': '/php-errors/php-array-to-string-conversion',
+  '/php-errors/php-parse-error-unexpected-end-of-file': '/php-errors/php-parse-error-unexpected-end-of-file',
+  '/php-errors/php-fatal-error-cannot-declare-class-already-in-use': '/php-errors/php-fatal-error-cannot-declare-class-already-in-use',
+  '/php-errors/php-fatal-error-call-to-a-member-function-on-null': '/php-errors/php-fatal-error-call-to-a-member-function-on-null',
+  '/php-errors/php-warning-trying-to-access-array-offset-on-null': '/php-errors/php-warning-trying-to-access-array-offset-on-null',
+  '/php-errors/php-warning-call-user-func-invalid-callback': '/php-errors/php-warning-call-user-func-invalid-callback',
 };
 
 const PORT = 4173;

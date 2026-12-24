@@ -1170,4 +1170,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/php-errors/php-parse-error-unexpected-end-of-file</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/php-errors/php-fatal-error-cannot-declare-class-already-in-use</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/php-errors/php-fatal-error-call-to-a-member-function-on-null</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/php-errors/php-warning-trying-to-access-array-offset-on-null</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/php-errors/php-warning-call-user-func-invalid-callback</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>

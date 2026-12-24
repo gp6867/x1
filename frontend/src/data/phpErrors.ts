@@ -946,6 +946,473 @@ print_r($colors);                   // debugging only`,
       }
     ],
     searchKeywords: ["php array to string conversion", "array to string conversion warning", "php echo array", "php implode array", "php array to string fix"]
+  },
+  {
+    slug: 'php-parse-error-unexpected-end-of-file',
+    title: "Fix PHP: Parse error: syntax error, unexpected end of file",
+    exactMessage: "Parse error: syntax error, unexpected end of file in /var/www/html/functions.php on line 120",
+    metaTitle: "Fix PHP Parse Error: Unexpected End of File",
+    metaDescription: "Fix PHP 'syntax error, unexpected end of file'. Find the missing closing brace }, unclosed quote or missing endif/endforeach with real checks.",
+    shortAnswer: "PHP 'syntax error, unexpected end of file' means the parser reached the end of the file while a block, string, or bracket was still open. The most common causes are a missing closing curly brace }, an unclosed single or double quote, or alternative syntax (if: ... endif;) without its closing tag. Run php -l file.php and check the last opened structure.",
+    cause: "PHP parses the entire file before running it. If a {, (, or quote is opened and never closed, the parser keeps reading until EOF and then reports this error at the end of the file — not at the line where the brace was forgotten. This is why the line number is often the last line of the file or the line after the mistake. In templates using alternative syntax (if ($x): ... endif;), a missing endif, endforeach, or endwhile causes the same error.",
+    badCode: `<?php
+function calculate($a, $b) {
+    if ($a > $b) {
+        return $a - $b;
+    // missing closing } for if
+// missing closing } for function
+
+// Or unclosed string:
+$name = "Samrat;
+echo $name;`,
+    goodCode: `<?php
+function calculate($a, $b) {
+    if ($a > $b) {
+        return $a - $b;
+    }
+    return $b - $a;
+}
+
+// Or with alternative syntax:
+<?php if ($show): ?>
+    <p>Visible</p>
+<?php endif; ?>
+
+// Check syntax from CLI:
+// php -l functions.php`,
+    steps: [
+      "Run php -l /path/to/file.php from the command line — it names the file and gives the same parse error",
+      "Look near the end of the reported line range for an unclosed {, (, or quote",
+      "Count curly braces { vs } — every open block must close",
+      "If the template uses if: ... endif;, foreach: ... endforeach;, check the matching endif/endforeach",
+      "Check for an unclosed string — a single ' or double \" makes everything after it part of the string",
+      "Use an editor with bracket matching (VS Code, PhpStorm) to jump to the unmatched opening bracket"
+    ],
+    faqs: [
+      {q: "Why does the error point to the end of the file?", a: "The parser reports where it gave up — at EOF. The real mistake is an unclosed brace, bracket, or quote earlier in the file. Start from the top or use bracket matching to find the unclosed one."},
+      {q: "What is alternative syntax in PHP templates?", a: "if ($x): ... endif; is an alternative to if ($x) { ... }. Common in WordPress templates. Missing endif/endforeach/endwhile causes unexpected end of file."},
+      {q: "Can an unclosed comment cause this?", a: "Yes. An unclosed /* ... */ comment swallows the rest of the file, or a // comment at the end of a line without newline can swallow the closing brace on the next line in rare cases."},
+      {q: "How do I fix it in a heredoc?", a: "A heredoc <<<EOT ... EOT; must end with EOT; at the start of a line (no indentation on PHP < 7.3). Missing terminator causes this error."},
+      {q: "Why does it work in one PHP version and fail in another?", a: "Newer syntax (arrow functions, match, short closures) needs PHP 7.4/8.0. If the server runs an older version, the parser fails. Check php -v."}
+    ],
+    related: ['php-parse-error-syntax-error-unexpected', 'php-fatal-error-cannot-declare-class-already-in-use'],
+    deepDive: [
+      {
+        heading: 'Finding the unclosed brace',
+        blocks: [
+          "The line number in the error is usually the end of the file, not the mistake. Count { and }: every function, if, foreach, while, class, try must have a closing }. Editors highlight the matching brace — put the cursor on a } and see which { it matches.",
+          "If the file is large, binary search: comment out the second half, run php -l. If the error disappears, the unclosed brace is in the second half. Repeat until you find the line."
+        ]
+      },
+      {
+        heading: 'Unclosed strings and heredocs',
+        blocks: [
+          "An unclosed ' or \" makes PHP treat the rest of the file as part of the string — including the closing braces and the closing PHP tag. That is why it hits EOF.",
+          "Heredoc and nowdoc: <<<EOT must end with EOT; on its own line. In PHP < 7.3 the terminator cannot be indented. A missing terminator causes unexpected end of file."
+        ]
+      },
+      {
+        heading: 'Alternative syntax: endif, endforeach, endwhile',
+        blocks: [
+          "WordPress and Laravel templates often use if ($cond): ... endif; and foreach ($items as $item): ... endforeach;. Missing the closing endif/endforeach leaves the block open — same EOF error.",
+          "In a large template, search for the opening if: and check the matching endif;. Some editors (PhpStorm, VS Code with PHP Intelephense) highlight these pairs."
+        ]
+      },
+      {
+        heading: 'php -l and IDE bracket matching',
+        blocks: [
+          "php -l file.php is the fastest check — no execution, same parser as production. Run it after every edit. If multiple files, use find . -name '*.php' -exec php -l {} \\;.",
+          "In VS Code, install PHP Intelephense — it highlights unmatched brackets in red. In PhpStorm, the gutter shows the bracket match. Both find the mistake faster than manual counting."
+        ]
+      }
+    ],
+    searchKeywords: ["php parse error unexpected end of file", "syntax error unexpected end of file php", "php unexpected end of file fix", "php missing closing brace", "php endif parse error"]
+  },
+  {
+    slug: 'php-fatal-error-cannot-declare-class-already-in-use',
+    title: "Fix PHP: Fatal error: Cannot declare class, name is already in use",
+    exactMessage: "Fatal error: Cannot declare class App\\Models\\User, because the name is already in use in /var/www/html/src/Models/User.php on line 5",
+    metaTitle: "Fix PHP Cannot Declare Class: Name Already in Use",
+    metaDescription: "Fix PHP 'Cannot declare class, name is already in use'. Use require_once instead of include, check class_exists, fix duplicate plugin classes and case collisions.",
+    shortAnswer: "PHP 'Cannot declare class X, because the name is already in use' means the same class name was defined twice in one request. Common causes: include instead of include_once, two files defining the same class, case-insensitive class name collision (User vs user in global scope), or Composer autoload plus a manual require for the same file. Fix with require_once/require, a class_exists guard, or namespaces.",
+    cause: "PHP classes (like functions) live in a single symbol table per request. Declaring the same fully qualified class name twice throws this fatal error. Unlike functions, PHP class names are case-insensitive in the global namespace — class User and class user collide. In WordPress, two plugins may define the same class, or a plugin and theme both define a helper class. If Composer autoload maps App\\Models\\User to src/Models/User.php and you also require that file manually, it is loaded twice.",
+    badCode: `<?php
+// file1.php
+class User {}
+
+// file2.php
+include 'file1.php';
+include 'file1.php';   // second include redeclares User
+// Fatal error: Cannot declare class User, because the name is already in use
+
+// Or case collision in global namespace:
+class user {}          // User and user are the same class name in PHP
+// Fatal error: Cannot declare class user, because the name is already in use`,
+    goodCode: `<?php
+require_once 'file1.php';   // loaded only once
+
+// Guard when two plugins might define the same class:
+if (!class_exists('User')) {
+    class User {}
+}
+
+// Better: use a namespace to avoid collisions
+namespace MyPlugin;
+class User {}`,
+    steps: [
+      "Read the error — it names the fully qualified class and the file:line of the second declaration",
+      "Find all files defining that class: grep -rn 'class User' .",
+      "Replace include/require with include_once/require_once where the same file could be loaded twice",
+      "If two different files define the same class, wrap one in if (!class_exists('FullyQualifiedName'))",
+      "If Composer autoload loads the file, remove any manual require for that same file",
+      "For new code, put classes in namespaces to avoid global name collisions"
+    ],
+    faqs: [
+      {q: "Are PHP class names case-insensitive?", a: "Yes. In PHP, class User and class user in the same namespace are the same class name. The second declaration triggers this fatal error."},
+      {q: "What is the difference from 'Cannot redeclare function'?", a: "Class collision vs function collision. Fix is similar: include_once, a class_exists/function_exists guard, or namespaces. Class names are case-insensitive; function names are also case-insensitive in PHP."},
+      {q: "Why does this happen with Composer autoload?", a: "If Composer's autoloader maps the class to a file, and you also require/include that file manually, the class is declared twice. Remove the manual require — autoload handles it."},
+      {q: "Can I use class_exists() in WordPress?", a: "Yes. if (!class_exists('My_Helper')) { class My_Helper {} } is the standard guard when two plugins may define the same class. Namespaces are better for new plugins."},
+      {q: "Does this happen with interfaces and traits too?", a: "Yes — Cannot declare interface X, name already in use and Cannot declare trait X. Same fix: include_once, interface_exists/trait_exists guard, namespaces."}
+    ],
+    related: ['php-cannot-redeclare-function', 'php-fatal-error-class-not-found'],
+    deepDive: [
+      {
+        heading: 'Case-insensitivity: User vs user',
+        blocks: [
+          "PHP class names are case-insensitive. class User in one file and class user in another — in the same namespace — collide. The error names the second declaration.",
+          "This is a common surprise when migrating from a case-sensitive autoloader (PSR-4 requires exact case for file names, but PHP's class lookup is case-insensitive once loaded)."
+        ]
+      },
+      {
+        heading: 'Composer autoload + manual require = duplicate',
+        blocks: [
+          "If composer.json maps App\\\\ to src/, Composer autoloads App\\Models\\User from src/Models/User.php. If you also call require 'src/Models/User.php', the class is declared twice — fatal error.",
+          "Check composer.json autoload entries. Remove the manual require, or remove the autoload mapping and keep the manual require. Do not do both."
+        ]
+      },
+      {
+        heading: 'WordPress plugins: class_exists guard',
+        blocks: [
+          "Two plugins defining the same class (e.g. class My_Admin_Page) collide. Wrap your declaration: if (!class_exists('My_Admin_Page')) { class My_Admin_Page { ... } }.",
+          "Better: prefix the class with your plugin slug (MyPlugin_Admin_Page) or put it in a namespace MyPlugin\\Admin\\Page. Namespaces eliminate the collision completely."
+        ]
+      },
+      {
+        heading: 'PSR-4 file name case vs class case',
+        blocks: [
+          "PSR-4 requires the file name to match the class name case: App\\Models\\User -> src/Models/User.php. On Linux (case-sensitive), a mismatch (user.php) causes 'Class not found', not redeclare.",
+          "Redeclare happens when the same class is loaded twice (two files with the same class, or same file included twice). Check your autoload map and manual includes."
+        ]
+      }
+    ],
+    searchKeywords: ["php cannot declare class", "cannot declare class name already in use", "php class already in use", "php duplicate class error", "php class_exists guard"]
+  },
+  {
+    slug: 'php-fatal-error-call-to-a-member-function-on-null',
+    title: "Fix PHP: Fatal error: Call to a member function on null",
+    exactMessage: "Fatal error: Uncaught Error: Call to a member function query() on null in /var/www/html/index.php:18",
+    metaTitle: "Fix PHP Fatal Error: Call to a Member Function on Null",
+    metaDescription: "Fix PHP 'Call to a member function on null'. Check failed DB connections, null returns, global $wpdb and use nullsafe operator ?-> with real code fixes.",
+    shortAnswer: "PHP 'Call to a member function on null' means you called ->method() on a variable that is null instead of an object. Common causes: a database connection failed ($pdo is null), a query returned null/false, a WordPress function returned null, or $wpdb was used without global. Fix by checking the value is an object (instanceof), using the nullsafe operator ?-> (PHP 8.0+), or fixing the reason it is null.",
+    cause: "PHP objects are references. When a variable is null — failed constructor, function returning null, uninitialized property — calling a method on it throws a fatal Error in PHP 8 (was a fatal error in PHP 7). Common cases: new PDO() threw and the variable was not set; a repository returned null for a missing row; $wpdb in WordPress used inside a function without global $wpdb; a function returned false (not an object) and you called -> on it.",
+    badCode: `<?php
+// Wrong 1: database connection failed, $pdo is null
+try {
+    $pdo = new PDO('mysql:host=localhost;dbname=app', 'user', 'wrong');
+} catch (PDOException $e) {
+    // ignored — $pdo is not set / null
+}
+$stmt = $pdo->query('SELECT * FROM users');
+// Fatal error: Call to a member function query() on null
+
+// Wrong 2: WordPress $wpdb without global
+function get_users_count() {
+    $results = $wpdb->get_results('SELECT COUNT(*) FROM wp_users');
+    // $wpdb is null here (not global)
+}`,
+    goodCode: `<?php
+// Fix 1: check the connection
+$pdo = new PDO('mysql:host=localhost;dbname=app', 'user', 'pass');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+// Or guard:
+if ($pdo instanceof PDO) {
+    $stmt = $pdo->query('SELECT * FROM users');
+}
+
+// Fix 2: PHP 8 nullsafe operator
+$user = find_user($id);          // may return null
+$name = $user?->getName() ?? 'Guest';
+
+// Fix 3: WordPress global $wpdb
+function get_users_count() {
+    global $wpdb;
+    $count = $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->users);
+    return (int) $count;
+}
+
+// Fix 4: check function return before calling method
+$obj = make_object();
+if (!is_object($obj)) {
+    throw new RuntimeException('Expected object');
+}
+$obj->run();`,
+    steps: [
+      "Read the error — it names the method (query) and the line where it was called",
+      "Find the variable before ->method(). var_dump it to confirm it is null",
+      "Trace where that variable was assigned — look for a failed constructor, function returning null, or missing global",
+      "In WordPress, add global $wpdb; inside functions that use $wpdb",
+      "In PHP 8+, use the nullsafe operator $obj?->method() if null is an expected value",
+      "Fix the root cause — check the connection, check the function return, initialize the object"
+    ],
+    faqs: [
+      {q: "What is the difference between null and false here?", a: "Calling ->method() on false gives 'Call to a member function on bool' — a different error. Both mean the variable is not an object. Check with is_object()."},
+      {q: "What is the nullsafe operator ?->?", a: "PHP 8.0+ operator: $obj?->method() returns null if $obj is null, instead of throwing. It short-circuits the whole chain: $a?->b()?->c()."},
+      {q: "Why does $wpdb cause this in WordPress?", a: "$wpdb is a global variable. Inside a function, it is not available unless you declare global $wpdb; at the top of the function. Without it, $wpdb is null."},
+      {q: "Should I suppress the error with @?", a: "No. The @ operator hides the real problem (failed connection, null return). Fix the source — check the value before calling."},
+      {q: "How do I debug which variable is null?", a: "The error line shows the variable name and method. Add var_dump($var) on the previous line. Also check your IDE — PhpStorm and Intelephense underline possibly-null variables."}
+    ],
+    related: ['php-warning-trying-to-access-array-offset-on-null', 'php-fatal-error-class-not-found'],
+    deepDive: [
+      {
+        heading: 'Find the variable that is null',
+        blocks: [
+          "The error names the method and the line: Call to a member function query() on null in index.php:18. In index.php line 18, the code is $pdo->query(...). So $pdo is null. Trace where $pdo was assigned.",
+          "Common: new PDO() failed and the catch block swallowed the exception, leaving $pdo unset. Or a repository returned null for a missing row."
+        ]
+      },
+      {
+        heading: 'PHP 8 nullsafe operator: ?->',
+        blocks: [
+          "$user?->getName() returns null if $user is null. Chain: $user?->getProfile()?->getBio(). If any link is null, the result is null — no fatal error.",
+          "Use it when null is a valid value (optional relationship, not-found result). If the object should never be null, fix the reason it is null instead of using ?->."
+        ]
+      },
+      {
+        heading: 'WordPress $wpdb: the missing global',
+        blocks: [
+          "In WordPress functions, $wpdb is not in scope unless you write global $wpdb; at the top of the function. Without it, $wpdb is null -> Call to a member function get_results() on null.",
+          "Same for $post, $wp_query inside functions. Declare global $wpdb; as the first line of the function, or access the global via $GLOBALS['wpdb']."
+        ]
+      },
+      {
+        heading: 'Failed constructor and PDOException',
+        blocks: [
+          "new PDO() throws PDOException when the connection fails. If you catch it and do nothing, $pdo is unset — later ->query() fails with on null.",
+          "Set PDO::ATTR_ERRMODE to PDO::ERRMODE_EXCEPTION and let the exception propagate, or set $pdo = null explicitly and check before use. Never swallow the connection error."
+        ]
+      }
+    ],
+    searchKeywords: ["php call to a member function on null", "call to a member function query on null", "php nullsafe operator", "wordpress wpdb null", "php member function on null fix"]
+  },
+  {
+    slug: 'php-warning-trying-to-access-array-offset-on-null',
+    title: "Fix PHP: Warning: Trying to access array offset on value of type null",
+    exactMessage: "Warning: Trying to access array offset on value of type null in /var/www/html/index.php on line 22",
+    metaTitle: "Fix PHP Warning: Trying to Access Array Offset on Null",
+    metaDescription: "Fix PHP 'Trying to access array offset on value of type null'. Use null coalescing ??, check is_array, and handle json_decode or DB null results safely.",
+    shortAnswer: "PHP 'Trying to access array offset on value of type null' (PHP 7.4+) means you used $arr['key'] when $arr is null, not an array. This happens when json_decode fails, a database fetch returns null, or $_POST['key'] is missing inside a nested array. Fix with the null coalescing operator ?? (e.g. $arr['key'] ?? null), check is_array($arr), or ensure the decoded value is not null.",
+    cause: "In PHP 7.4+, accessing an array offset on null emits this warning (previously 'Trying to access array offset on value of type null' was a notice). It is common with json_decode($json, true) returning null on invalid JSON, or a function returning null for no result. When you then do $result['name'], PHP warns because $result is null — not an array. If a chain of offsets $data['user']['name'] hits a missing key, the first missing key yields null and the next offset triggers this warning.",
+    badCode: `<?php
+// Wrong 1: json_decode returned null (invalid JSON)
+$data = json_decode($json, true);   // invalid JSON -> null
+echo $data['name'];
+// Warning: Trying to access array offset on value of type null
+
+// Wrong 2: nested key missing — $data['user'] is null
+$name = $data['user']['name'];
+// if 'user' key is missing, $data['user'] is null -> warning on ['name']
+
+// Wrong 3: database fetch returned null
+$row = $stmt->fetch();   // no row -> false or null depending on config
+echo $row['email'];`,
+    goodCode: `<?php
+// Fix 1: null coalescing on each level
+$name = $data['user']['name'] ?? 'Guest';
+
+// Fix 2: check is_array before accessing
+if (is_array($data) && isset($data['name'])) {
+    echo $data['name'];
+}
+
+// Fix 3: handle json_decode failure
+$data = json_decode($json, true);
+if (json_last_error() !== JSON_ERROR_NONE) {
+    throw new RuntimeException('Invalid JSON: ' . json_last_error_msg());
+}
+$name = $data['name'] ?? '';
+
+// Fix 4: handle database fetch null/false
+$row = $stmt->fetch(PDO::FETCH_ASSOC);
+if ($row !== false && isset($row['email'])) {
+    echo $row['email'];
+}
+
+// PHP 8 nullsafe for objects:
+$val = $obj?->data['name'] ?? 'default';`,
+    steps: [
+      "Read the warning — it names the line and the array access",
+      "Check if the variable before ['key'] is an array with var_dump($var) or is_array($var)",
+      "For nested access, use ?? at each level: $data['user']['name'] ?? 'default'",
+      "If json_decode produced null, check json_last_error() and validate the JSON string",
+      "If a database fetch returned null/false, check the row before accessing columns",
+      "For $_POST/$_GET nested arrays, use filter_input or ?? to provide defaults"
+    ],
+    faqs: [
+      {q: "Why is this a warning in PHP 7.4+ instead of a notice?", a: "PHP 7.4 promoted array offset on null to a warning to surface bugs earlier. In PHP 8 it is also a warning. The code still runs and outputs nothing, but the warning indicates a null value."},
+      {q: "Does ?? suppress the warning?", a: "Yes. $arr['key'] ?? null checks isset() internally — if $arr is null or the key is missing, it returns null without warning. This is the standard fix."},
+      {q: "What is the difference from 'Trying to access array offset on value of type bool'?", a: "The type name changes (null vs bool vs int). If a function returns false and you use ['key'], the warning says 'on value of type bool'. Same fix: check the type with is_array()."},
+      {q: "How do I debug a nested null?", a: "Break the chain: $u = $data['user'] ?? null; var_dump($u); — that shows which level is null. Then add ?? at the null level."},
+      {q: "Does ?? work with method calls?", a: "No — ?? works on array offsets and properties. For method calls on possibly-null objects, use the nullsafe operator ?-> (PHP 8.0+)."}
+    ],
+    related: ['php-fatal-error-call-to-a-member-function-on-null', 'php-undefined-variable'],
+    deepDive: [
+      {
+        heading: 'json_decode returning null',
+        blocks: [
+          "json_decode returns null when the JSON is invalid (syntax error) or when the JSON literal is null. Always check json_last_error() after json_decode before using the result as an array.",
+          "Example: json_decode('{bad json}', true) -> null. $data['name'] then warns. Fix: check json_last_error(), or use ?? default on the top-level access."
+        ]
+      },
+      {
+        heading: 'Nested array access: ?? at each level',
+        blocks: [
+          "$data['user']['name'] — PHP evaluates left to right. If $data['user'] is missing (null), then ['name'] is evaluated on null -> warning.",
+          "$data['user']['name'] ?? 'Guest' — the ?? operator uses isset() at each step, so it returns 'Guest' without warning. Use ?? on the whole chain."
+        ]
+      },
+      {
+        heading: 'Database fetch: false vs null vs array',
+        blocks: [
+          "PDO::fetch() returns false when no row (PDO::FETCH_ASSOC), or an array. mysqli_fetch_assoc returns null when no row. The error message differs: 'on value of type bool' for PDO, 'null' for mysqli.",
+          "Check the return before accessing: if ($row) { echo $row['email']; } — false/null/empty array are all falsy."
+        ]
+      },
+      {
+        heading: 'PHP 8 nullsafe + array combination',
+        blocks: [
+          "Object with array property: $obj?->data['name'] ?? 'default'. The ?-> short-circuits if $obj is null; the ?? provides the default if the key is missing.",
+          "For deeply nested object/array mix, break the chain into variables and check each with is_array() / !== null. Debugging is easier than one long expression."
+        ]
+      }
+    ],
+    searchKeywords: ["php trying to access array offset on value of type null", "array offset on null php", "php warning array offset null", "php null coalescing array", "php json_decode null array"]
+  },
+  {
+    slug: 'php-warning-call-user-func-invalid-callback',
+    title: "Fix PHP: Warning: call_user_func() expects parameter 1 to be a valid callback",
+    exactMessage: "Warning: call_user_func() expects parameter 1 to be a valid callback, function 'my_callback' not found or invalid function name in /var/www/html/index.php on line 30",
+    metaTitle: "Fix PHP Invalid Callback: call_user_func / array_map",
+    metaDescription: "Fix PHP 'expects parameter 1 to be a valid callback' warning. Check function spelling, use [$this, 'method'] for instance methods, and fix WordPress hooks.",
+    shortAnswer: "PHP 'expects parameter 1 to be a valid callback' means the function or method name you passed to call_user_func(), array_map(), usort(), or a WordPress hook does not exist, is misspelled, is private/protected, or is an instance method called statically. Check the spelling, use [$this, 'method'] for object methods, and make sure the method is public.",
+    cause: "A callback in PHP can be a function name string ('my_func'), a static method array (['Class', 'method']), an instance method array ([$obj, 'method']), or a closure. The warning fires when the callback is not callable — the function does not exist, is not visible from the calling scope (private/protected), the class method is not static when called statically, or the class was not loaded. In WordPress, hooks like add_action('init', 'my_init') fail with this warning if my_init is misspelled or defined inside a class without $this.",
+    badCode: `<?php
+// Wrong 1: function name typo
+call_user_func('my_callbak', $arg);
+// Warning: call_user_func() expects parameter 1 to be a valid callback,
+// function 'my_callbak' not found
+
+// Wrong 2: instance method called statically
+class Mailer {
+    public function send($to) {}
+}
+call_user_func(['Mailer', 'send'], 'a@x.com');
+// 'send' is not static -> not callable statically
+
+// Wrong 3: private method
+class Helper {
+    private function doWork() {}
+}
+call_user_func([new Helper(), 'doWork']);
+// private -> not callable from outside
+
+// Wrong 4: WordPress hook with undefined function
+add_action('init', 'my_init_function');
+// my_init_function not defined -> warning
+// (or defined inside a class without $this)`,
+    goodCode: `<?php
+// Fix 1: correct the function name
+call_user_func('my_callback', $arg);
+
+// Fix 2: use instance for non-static methods
+$mailer = new Mailer();
+call_user_func([$mailer, 'send'], 'a@x.com');
+// or $mailer->send('a@x.com');
+
+// Fix 3: make the method public (or use a closure inside the class)
+class Helper {
+    public function doWork() {}
+}
+call_user_func([new Helper(), 'doWork']);
+
+// Fix 4: WordPress — use $this in class hooks
+class MyPlugin {
+    public function __construct() {
+        add_action('init', [$this, 'my_init']);
+    }
+    public function my_init() {}
+}
+
+// Fix 5: check callable before calling
+if (is_callable($callback)) {
+    call_user_func($callback, $arg);
+}
+
+// Fix 6: array_map with a method
+$names = array_map([$obj, 'getName'], $users);
+
+// Fix 7: static method must be declared static
+class Utils {
+    public static function slugify($s) { return strtolower($s); }
+}
+call_user_func(['Utils', 'slugify'], 'Hello');`,
+    steps: [
+      "Read the warning — it names the callback that is not valid (function or method)",
+      "Check the spelling of the function/class name and the namespace",
+      "If it is a class method, check that the method is public and static if called via ['Class', 'method']",
+      "For an instance method, pass [$object, 'method'] instead of ['Class', 'method']",
+      "In WordPress, check the hook callback: function exists and is defined before add_action/add_filter",
+      "Use is_callable($callback) before calling if the callback comes from user input or configuration"
+    ],
+    faqs: [
+      {q: "What is a valid callback in PHP?", a: "A function name string ('my_func'), a static method (['Class', 'method']), an instance method ([$obj, 'method']), or a closure (function() {}). The method must be public and, for ['Class', 'method'], static."},
+      {q: "Why does ['Class', 'method'] fail but [new Class, 'method'] works?", a: "['Class', 'method'] calls the method statically — it must be declared static. [new Class, 'method'] calls it on an instance — no static needed."},
+      {q: "How do I fix private method callbacks?", a: "Make the method public. Or call it inside the class using a closure: call_user_func(function() { $this->privateMethod(); }). Private methods are not callable from outside the class."},
+      {q: "Why does WordPress add_action give this warning?", a: "The callback function is not defined, misspelled, or it is an object method passed as ['Class', 'method'] instead of [$this, 'method']. Check the function exists and the class is instantiated."},
+      {q: "Can I use an arrow function as callback?", a: "Yes — fn($x) => $x * 2 is a closure and a valid callback. Closures and arrow functions are callable without naming."}
+    ],
+    related: ['php-fatal-error-call-to-undefined-function', 'php-fatal-error-class-not-found'],
+    deepDive: [
+      {
+        heading: 'The four callback forms',
+        blocks: [
+          "1) Function name: 'my_func'. 2) Static method: ['ClassName', 'method'] — method must be static. 3) Instance method: [$obj, 'method'] — method must be public. 4) Closure: function() {}. Each has different visibility rules.",
+          "If a callback is not callable, PHP emits the warning and returns null/false. For array_map/usort it may also produce other warnings. Always validate with is_callable() when the callback comes from config."
+        ]
+      },
+      {
+        heading: 'Static vs instance method: the common mix-up',
+        blocks: [
+          "call_user_func(['Mailer', 'send']) calls Mailer::send() statically. If send() is not static, PHP 8 throws Error: Non-static method Mailer::send() cannot be called statically.",
+          "Fix: either make send() static (if it does not use $this) or instantiate: call_user_func([new Mailer(), 'send'])."
+        ]
+      },
+      {
+        heading: 'WordPress hooks: $this and array callbacks',
+        blocks: [
+          "add_action('init', 'my_init') requires a global function my_init. Inside a class, use add_action('init', [$this, 'my_init']) — the method is public and $this is the instance.",
+          "Wrong: add_action('init', ['MyClass', 'my_init']) when my_init is not static. Right: add_action('init', [new MyClass(), 'my_init']) or make my_init static."
+        ]
+      },
+      {
+        heading: 'is_callable and debugging',
+        blocks: [
+          "is_callable($cb) returns true if $cb can be called from the current scope. Use it before call_user_func/array_map when the callback comes from user input, database, or config.",
+          "To debug: var_dump(is_callable($cb), $cb). If false, check the function_exists($cb) or method_exists($class, $method) and ReflectionMethod::isPublic/isStatic."
+        ]
+      }
+    ],
+    searchKeywords: ["php call_user_func expects parameter 1 to be a valid callback", "invalid callback php", "php array_map invalid callback", "wordpress invalid callback", "php is_callable"]
   }
 
 ];
