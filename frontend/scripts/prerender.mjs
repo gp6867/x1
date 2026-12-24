@@ -232,6 +232,11 @@ const ROUTE_MAP = {
   '/linux-errors/linux-read-only-file-system': '/linux-errors/linux-read-only-file-system',
   '/linux-errors/linux-service-failed-to-start': '/linux-errors/linux-service-failed-to-start',
   '/linux-errors/linux-fork-cannot-allocate-memory': '/linux-errors/linux-fork-cannot-allocate-memory',
+  '/linux-errors/linux-dns-temporary-failure-name-resolution': '/linux-errors/linux-dns-temporary-failure-name-resolution',
+  '/linux-errors/linux-connection-timed-out': '/linux-errors/linux-connection-timed-out',
+  '/linux-errors/linux-ssl-certificate-problem': '/linux-errors/linux-ssl-certificate-problem',
+  '/linux-errors/linux-apt-could-not-get-lock': '/linux-errors/linux-apt-could-not-get-lock',
+  '/linux-errors/linux-cron-job-not-running': '/linux-errors/linux-cron-job-not-running',
 };
 
 const PORT = 4173;

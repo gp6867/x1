@@ -1332,4 +1332,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/linux-errors/linux-dns-temporary-failure-name-resolution</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/linux-errors/linux-connection-timed-out</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/linux-errors/linux-ssl-certificate-problem</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/linux-errors/linux-apt-could-not-get-lock</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/linux-errors/linux-cron-job-not-running</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>

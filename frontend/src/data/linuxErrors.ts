@@ -1006,6 +1006,508 @@ $ docker run --pids-limit=512 ...
       }
     ],
     searchKeywords: ["linux fork cannot allocate memory", "bash fork cannot allocate memory", "fork resource temporarily unavailable", "linux ulimit -u", "docker fork cannot allocate memory"]
+  },
+  {
+    slug: 'linux-dns-temporary-failure-name-resolution',
+    title: "Fix Linux: Temporary failure in name resolution (DNS)",
+    exactMessage: `ssh: Could not resolve hostname api.example.com: Temporary failure in name resolution`,
+    metaTitle: "Fix Linux: Temporary Failure in Name Resolution (DNS)",
+    metaDescription: "Fix Linux 'Temporary failure in name resolution' and 'Could not resolve host'. Check /etc/resolv.conf, systemd-resolved and DNS port 53 with real commands.",
+    shortAnswer: "Linux 'Temporary failure in name resolution' means the system could not reach a DNS server or got no answer. Check /etc/resolv.conf for valid nameservers, verify systemd-resolved is running (resolvectl status), test with dig @8.8.8.8, and ensure outbound port 53 UDP/TCP is not blocked by a firewall or VPN.",
+    cause: "The resolver reads /etc/resolv.conf (or talks to systemd-resolved stub at 127.0.0.53) to query DNS. Failure happens when resolv.conf is empty or points to an unreachable nameserver, systemd-resolved crashed or NetworkManager overwrote the file, the firewall/VPN blocks port 53, or the container has no DNS config. The message 'Temporary failure' specifically means no DNS server replied (timeout), as opposed to NXDOMAIN where the server replied 'no such domain'.",
+    badCode: `# Wrong 1: empty or broken /etc/resolv.conf
+$ cat /etc/resolv.conf
+# nameserver lines missing or pointing to unreachable IP
+
+# Wrong 2: systemd-resolved not running
+$ systemctl status systemd-resolved
+# inactive (dead)
+
+# Wrong 3: Docker container with no DNS
+$ docker run --network none alpine ping google.com
+ping: bad address 'google.com'
+
+# Wrong 4: firewall blocks UDP/TCP 53
+$ ufw status
+# 53/udp DENY
+
+# Wrong 5: VPN left a dead DNS server in resolv.conf
+$ curl https://api.github.com
+curl: (6) Could not resolve host: api.github.com`,
+    goodCode: `# Fix 1: check and set valid nameservers
+$ cat /etc/resolv.conf
+$ echo "nameserver 1.1.1.1" | sudo tee /etc/resolv.conf
+$ echo "nameserver 8.8.8.8" | sudo tee -a /etc/resolv.conf
+
+# Fix 2: restart systemd-resolved
+$ sudo systemctl restart systemd-resolved
+$ resolvectl status
+
+# Fix 3: test DNS directly (bypasses resolv.conf)
+$ dig @1.1.1.1 google.com +short
+$ nslookup google.com 8.8.8.8
+
+# Fix 4: allow DNS through firewall
+$ sudo ufw allow 53
+$ sudo ufw allow out 53/udp
+
+# Fix 5: check which resolver is used
+$ resolvectl query google.com
+$ getent hosts google.com
+
+# Fix 6: Docker container DNS
+$ docker run --dns 1.1.1.1 alpine nslookup google.com`,
+    steps: [
+      "Test if it is DNS: ping 1.1.1.1 (IP works, domain fails = DNS problem)",
+      "Check /etc/resolv.conf: must contain valid nameserver lines",
+      "Check systemd-resolved: systemctl status systemd-resolved and resolvectl status",
+      "Test direct DNS: dig @1.1.1.1 google.com or nslookup google.com 8.8.8.8",
+      "Check firewall/VPN: ufw status or iptables -L -n | grep 53 — port 53 must be allowed out",
+      "Restart resolver: sudo systemctl restart systemd-resolved (or NetworkManager)"
+    ],
+    faqs: [
+      {q: "What is the difference between 'Temporary failure in name resolution' and 'Name or service not known'?", a: "Temporary failure means no DNS server answered (timeout / unreachable). Name or service not known (NXDOMAIN) means a server answered but the domain does not exist. First fix DNS connectivity; second check the domain spelling."},
+      {q: "Why is my /etc/resolv.conf getting overwritten?", a: "NetworkManager or systemd-resolved regenerates it. Do not edit manually if systemd-resolved is active — configure DNS in /etc/systemd/resolved.conf or nmcli connection modify ipv4.dns."},
+      {q: "What is 127.0.0.53?", a: "The systemd-resolved local stub listener. /etc/resolv.conf points to 127.0.0.53 when resolved is active. If resolved is down, queries to 127.0.0.53 fail with temporary failure."},
+      {q: "How do I fix DNS inside Docker?", a: "By default Docker uses the host's resolv.conf or 8.8.8.8/8.8.4.4. If the host has a custom DNS, pass --dns 1.1.1.1 or configure daemon.json dns array. For user-defined networks, use --dns."},
+      {q: "Why does VPN break DNS?", a: "VPN clients often replace /etc/resolv.conf with internal DNS servers. When the VPN disconnects uncleanly, the dead nameserver remains. Restart NetworkManager or rewrite resolv.conf with public DNS."}
+    ],
+    related: ['linux-connection-timed-out', 'linux-ssh-permission-denied-publickey'],
+    deepDive: [
+      {
+        heading: 'ping IP vs ping domain: isolating DNS',
+        blocks: [
+          "Run `ping 1.1.1.1` and `ping google.com`. If the IP replies but the domain fails, DNS is the problem. If both fail, it is network/routing, not DNS.",
+          "For HTTP: `curl -v https://1.1.1.1` vs `curl -v https://cloudflare.com`. The first skips DNS; if it connects, DNS is confirmed as the issue."
+        ]
+      },
+      {
+        heading: 'systemd-resolved and the 127.0.0.53 stub',
+        blocks: [
+          "On modern Ubuntu/Fedora, /etc/resolv.conf is a symlink to /run/systemd/resolve/stub-resolv.conf with `nameserver 127.0.0.53`. The real upstream DNS is configured in /etc/systemd/resolved.conf.",
+          "`resolvectl status` shows per-link DNS servers and whether the stub is active. `systemctl restart systemd-resolved` fixes a stuck stub; `resolvectl flush-caches` clears cached bad answers."
+        ]
+      },
+      {
+        heading: 'Firewall, port 53 and VPN leftovers',
+        blocks: [
+          "DNS uses UDP 53 (and TCP 53 for large responses/zone transfers). `sudo ufw status` or `sudo iptables -L -n -v | grep 53` reveals DROP rules. Allow outbound 53/udp.",
+          "VPN clients often push internal DNS. After disconnect, check /etc/resolv.conf for unreachable private IPs. Use `resolvectl status` to see per-interface DNS."
+        ]
+      },
+      {
+        heading: 'Docker and container DNS',
+        blocks: [
+          "Containers inherit DNS from the host's /etc/resolv.conf or Docker's embedded DNS (127.0.0.11) on user-defined networks. If the host uses 127.0.0.53 (systemd-resolved), containers cannot reach it - Docker falls back to 8.8.8.8.",
+          "Fix: `docker run --dns 1.1.1.1` or add `dns` in /etc/docker/daemon.json. For compose, set `dns: [1.1.1.1]` in the service."
+        ]
+      }
+    ],
+    searchKeywords: ["linux temporary failure in name resolution", "could not resolve host linux", "ubuntu dns resolution failed", "linux dns fix", "resolvectl dns error"]
+  },
+  {
+    slug: 'linux-connection-timed-out',
+    title: "Fix Linux: Connection timed out",
+    exactMessage: `curl: (7) Failed to connect to 203.0.113.5 port 443 after 30000 ms: Connection timed out`,
+    metaTitle: "Fix Linux: Connection Timed Out (Firewall & Routing)",
+    metaDescription: "Fix Linux 'Connection timed out'. Test port reachability with nc, check ufw/iptables/firewalld, verify ip route and cloud security groups with real commands.",
+    shortAnswer: "Linux 'Connection timed out' means the TCP SYN got no reply - packets are dropped by a firewall, routing is wrong, or the remote host is down. Test with nc -zv <host> <port>, check local firewall (ufw/iptables/firewalld), verify ip route, and check cloud security groups.",
+    cause: "When a client connects, the kernel sends a TCP SYN and waits for SYN-ACK. If a firewall uses DROP (not REJECT), the packet silently disappears and the client waits until timeout (~30s-130s depending on tool). Common causes: outbound firewall blocking the port, missing NAT/route, cloud security group not allowing the port, remote server down, or asymmetric routing.",
+    badCode: `# Wrong 1: port blocked by outbound firewall
+$ curl https://203.0.113.5
+curl: (7) Failed to connect to 203.0.113.5 port 443: Connection timed out
+
+# Wrong 2: iptables DROP rule on OUTPUT chain
+$ sudo iptables -L OUTPUT -n
+DROP tcp -- 0.0.0.0/0 203.0.113.5 tcp dpt:443
+
+# Wrong 3: no route / wrong gateway
+$ ip route
+default via 10.0.0.1 dev eth0
+# 10.0.0.1 is down -> all external traffic times out
+
+# Wrong 4: AWS Security Group / cloud firewall not allowing egress
+# instance cannot reach external API
+
+# Wrong 5: remote service is behind a firewall dropping SYN
+$ nc -zv 203.0.113.5 443
+nc: connect to 203.0.113.5 port 443 (tcp) failed: Connection timed out`,
+    goodCode: `# Fix 1: test port reachability
+$ nc -zv -w 5 203.0.113.5 443
+$ timeout 5 bash -c "</dev/tcp/203.0.113.5/443" && echo open || echo closed
+
+# Fix 2: check local firewall (ufw/iptables/firewalld)
+$ sudo ufw status verbose
+$ sudo iptables -L -n -v
+$ sudo firewall-cmd --list-all
+
+# Fix 3: allow outbound port
+$ sudo ufw allow out to 203.0.113.5 port 443 proto tcp
+$ sudo iptables -I OUTPUT -p tcp -d 203.0.113.5 --dport 443 -j ACCEPT
+
+# Fix 4: check routing and gateway reachability
+$ ip route
+$ ping -c 2 10.0.0.1
+$ traceroute -T -p 443 203.0.113.5
+
+# Fix 5: check cloud security groups / NACL
+# AWS: Security Group outbound 443, NACL inbound/outbound ephemeral ports
+# GCP: firewall egress rule
+
+# Fix 6: check conntrack table if traffic drops randomly
+$ sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max`,
+    steps: [
+      "Test the port directly: nc -zv -w 5 <host> <port> (timeout = packet dropped or host down)",
+      "Check local firewall: sudo ufw status verbose or sudo iptables -L -n -v",
+      "Check routing: ip route and ping the default gateway",
+      "Trace the path: traceroute -T -p <port> <host> (shows where packets stop)",
+      "Check cloud firewall/security groups (AWS SG, GCP firewall, Hetzner firewall)",
+      "If local host, check conntrack table and service listening with ss -tulnp"
+    ],
+    faqs: [
+      {q: "What is the difference between Connection refused and Connection timed out?", a: "Refused means the host replied with RST immediately (port closed / no listener). Timed out means no reply at all (firewall DROP, host unreachable, route missing). Timeout usually means a firewall or routing issue."},
+      {q: "Why does nc take so long to fail?", a: "TCP retransmits SYN with exponential backoff until the OS timeout (~60-130s) or your -w timeout. With DROP rules there is no RST, so the client must wait. Use nc -zv -w 5 to cap it."},
+      {q: "How do I check if the remote host is even up?", a: "ping <host> and traceroute <host>. If ping fails too, the host/network is down. If ping works but port 443 times out, a firewall is dropping that specific port."},
+      {q: "Why does curl fail with timeout on HTTPS but HTTP works?", a: "Port 443 is blocked by a firewall while port 80 is allowed. Test with nc -zv host 80 and nc -zv host 443 to compare."},
+      {q: "What is conntrack full?", a: "If net.netfilter.nf_conntrack_count reaches nf_conntrack_max, the kernel drops new connections (often seen as timeouts). Raise: sysctl -w net.netfilter.nf_conntrack_max=262144."}
+    ],
+    related: ['linux-dns-temporary-failure-name-resolution', 'linux-port-already-in-use'],
+    deepDive: [
+      {
+        heading: 'iptables DROP vs REJECT',
+        blocks: [
+          "DROP silently discards the packet — the client gets no reply and waits until timeout. REJECT sends ICMP port-unreachable or TCP RST immediately — the client sees Connection refused.",
+          "That is why a DROP rule produces 'Connection timed out' while a REJECT rule produces 'Connection refused'. Check `iptables -L -n -v` for DROP rules matching your destination/port."
+        ]
+      },
+      {
+        heading: 'Routing and traceroute',
+        blocks: [
+          "`ip route` shows the default gateway. If the gateway is unreachable, all external connections time out. `ping 10.0.0.1` (or the gateway IP) confirms layer-3 reachability.",
+          "`traceroute -T -p 443 <host>` uses TCP SYN (like curl) and shows the last hop that responded. The hop after which stars (* * *) appear is likely dropping the packet."
+        ]
+      },
+      {
+        heading: 'Cloud security groups and NAT gateways',
+        blocks: [
+          "In AWS, Security Groups are stateful for allowed traffic: outbound 443 must be allowed (default is all allowed), and NACLs are stateless — you must allow inbound/outbound ephemeral ports 1024-65535 for responses.",
+          "In private subnets, instances need a NAT Gateway/Instance for outbound internet. Without a route 0.0.0.0/0 -> NAT, all outbound TCP times out."
+        ]
+      },
+      {
+        heading: 'conntrack table full: random timeouts under load',
+        blocks: [
+          "The kernel tracks every connection in the conntrack table. When it fills (`nf_conntrack_count` == `nf_conntrack_max`), new packets are dropped — timeouts under load.",
+          "Check: `sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max`. Raise: `sysctl -w net.netfilter.nf_conntrack_max=262144` and persist in /etc/sysctl.conf."
+        ]
+      }
+    ],
+    searchKeywords: ["linux connection timed out", "curl connection timed out", "linux firewall timeout", "nc connection timed out", "ubuntu connection timed out"]
+  },
+  {
+    slug: 'linux-ssl-certificate-problem',
+    title: "Fix Linux: SSL certificate problem (unable to get local issuer certificate)",
+    exactMessage: `curl: (60) SSL certificate problem: unable to get local issuer certificate`,
+    metaTitle: "Fix Linux SSL Certificate Problem (CA Certificates)",
+    metaDescription: "Fix Linux 'SSL certificate problem: unable to get local issuer certificate'. Update ca-certificates, fix system clock, add corporate CA and debug with openssl.",
+    shortAnswer: "Linux 'SSL certificate problem: unable to get local issuer certificate' means curl/OpenSSL could not verify the server certificate because the root CA is missing from the local trust store, the intermediate cert is not sent by the server, or the system clock is wrong. Fix by updating ca-certificates, checking the date, or adding the corporate CA to /usr/local/share/ca-certificates and running update-ca-certificates.",
+    cause: "TLS verification builds a chain from the server cert to a trusted root CA in /etc/ssl/certs (CA bundle). Verification fails if the server does not send the intermediate certificate, the root CA is not in the local store (old ca-certificates package), a corporate proxy does TLS interception with its own CA, or the system clock is far off so the cert appears expired/not-yet-valid.",
+    badCode: `# Wrong 1: outdated ca-certificates package
+$ curl https://api.example.com
+curl: (60) SSL certificate problem: unable to get local issuer certificate
+
+# Wrong 2: server missing intermediate certificate (chain incomplete)
+$ openssl s_client -connect api.example.com:443 -servername api.example.com
+# Certificate chain: only leaf cert, no intermediate
+
+# Wrong 3: wrong system clock (cert appears expired)
+$ date
+Mon Jan  1 00:00:00 UTC 1970
+$ curl https://example.com
+curl: (60) SSL certificate problem: certificate is not yet valid
+
+# Wrong 4: corporate MITM proxy cert not trusted
+# proxy presents cert signed by Corp-Root-CA, which is not in /etc/ssl/certs
+
+# Wrong 5: "fix" by disabling verification (DANGEROUS)
+$ curl -k https://api.example.com`,
+    goodCode: `# Fix 1: update CA certificates
+$ sudo apt update && sudo apt install -y ca-certificates
+$ sudo update-ca-certificates --fresh
+
+# RHEL/CentOS/Fedora:
+$ sudo dnf install -y ca-certificates
+$ sudo update-ca-trust force-enable
+
+# Fix 2: inspect the chain with openssl
+$ openssl s_client -connect api.example.com:443 -servername api.example.com -showcerts </dev/null
+
+# Fix 3: fix system time (NTP)
+$ date -u
+$ sudo timedatectl set-ntp true
+$ sudo systemctl restart systemd-timesyncd
+
+# Fix 4: trust a corporate/internal CA
+$ sudo cp corp-root-ca.crt /usr/local/share/ca-certificates/corp-root-ca.crt
+$ sudo update-ca-certificates
+
+# Verify it is in the bundle:
+$ awk -v cmd='openssl x509 -noout -subject' '/BEGIN/{close(cmd)};{print | cmd}' < /etc/ssl/certs/ca-certificates.crt
+
+# Fix 5: per-command CA file (without modifying system store)
+$ curl --cacert /path/to/ca.pem https://api.example.com
+
+# Fix 6: Node.js uses its own CA store - add NODE_EXTRA_CA_CERTS
+$ NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt node app.js`,
+    steps: [
+      "Check the system date: date -u — a wrong clock causes cert validation failures",
+      "Update CA certificates: sudo apt install --reinstall ca-certificates && sudo update-ca-certificates",
+      "Inspect the server chain: openssl s_client -connect host:443 -servername host -showcerts",
+      "Check if the server sends the intermediate cert (chain length >= 2)",
+      "If behind a corporate proxy, export the proxy root CA to /usr/local/share/ca-certificates/ and run update-ca-certificates",
+      "Never use curl -k in production — fix the CA trust instead"
+    ],
+    faqs: [
+      {q: "Why does curl fail but the browser works?", a: "Browsers use their own trust store (or OS keychain) and often auto-fetch missing intermediates. curl uses /etc/ssl/certs/ca-certificates.crt (OpenSSL). A missing intermediate or corporate CA affects curl/Node but not the browser."},
+      {q: "How do I update CA certificates on Ubuntu/Debian?", a: "sudo apt update && sudo apt install --reinstall ca-certificates && sudo update-ca-certificates --fresh. It rebuilds /etc/ssl/certs/ca-certificates.crt from /usr/share/ca-certificates and /usr/local/share/ca-certificates."},
+      {q: "How do I add a custom CA certificate?", a: "Copy the .crt file to /usr/local/share/ca-certificates/ (must end in .crt, PEM format) and run sudo update-ca-certificates. For a single command, use curl --cacert /path/to/ca.crt."},
+      {q: "Why does Node.js still fail after update-ca-certificates?", a: "Node bundles its own Mozilla CA store, not the system store. Use NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt to add the system store, or pass --use-openssl-ca in older Node."},
+      {q: "Does SSL_CERT_FILE work?", a: "Yes for OpenSSL-based tools (curl, Python, Go with some configs): export SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt. It overrides the default CA bundle path."}
+    ],
+    related: ['linux-dns-temporary-failure-name-resolution', 'linux-connection-timed-out'],
+    deepDive: [
+      {
+        heading: 'openssl s_client: inspect the chain',
+        blocks: [
+          "`openssl s_client -connect api.example.com:443 -servername api.example.com -showcerts </dev/null` prints the full chain: leaf cert, intermediate(s), and root if sent. 'Verify return code: 0 (ok)' means the chain validates against the local store.",
+          "If it says 'Verify return code: 20 (unable to get local issuer certificate)', the intermediate or root CA is missing locally or not sent by the server."
+        ]
+      },
+      {
+        heading: 'Intermediate certificate missing',
+        blocks: [
+          "Servers must send the intermediate certificate (not the root). Some misconfigured servers send only the leaf — browsers fetch the intermediate via AIA, curl does not.",
+          "Fix on the server side: include the fullchain.pem (leaf + intermediate) in nginx/ssl_certificate or apache SSLCertificateChainFile. Test with openssl s_client."
+        ]
+      },
+      {
+        heading: 'Corporate proxy: trust the MITM root CA',
+        blocks: [
+          "Corporate proxies intercept TLS and re-sign with their own CA. The proxy CA must be in the trust store: /usr/local/share/ca-certificates/corp-root.crt + update-ca-certificates.",
+          "For tools with bundled CAs (Node, Java, Python requests with certifi): set NODE_EXTRA_CA_CERTS, Java truststore (keytool -importcert), or REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt."
+        ]
+      },
+      {
+        heading: 'Never disable verification in production',
+        blocks: [
+          "curl -k, NODE_TLS_REJECT_UNAUTHORIZED=0, Python verify=False disable TLS verification completely — any MITM can read/modify traffic. Fine for one-off debugging against a local server, never for production.",
+          "Instead: distribute the internal CA properly, fix the server chain, or use --cacert / SSL_CERT_FILE for the specific tool."
+        ]
+      }
+    ],
+    searchKeywords: ["linux ssl certificate problem", "unable to get local issuer certificate", "curl ssl certificate error", "update-ca-certificates", "ubuntu ca certificates ssl"]
+  },
+  {
+    slug: 'linux-apt-could-not-get-lock',
+    title: "Fix Ubuntu: Could not get lock /var/lib/dpkg/lock-frontend",
+    exactMessage: `E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 12345 (apt-get)`,
+    metaTitle: "Fix Ubuntu/Debian: Could Not Get Lock /var/lib/dpkg/lock",
+    metaDescription: "Fix 'Could not get lock /var/lib/dpkg/lock-frontend'. Wait for apt/unattended-upgrades, kill stale apt process and remove stale locks safely with real commands.",
+    shortAnswer: "Ubuntu/Debian 'Could not get lock /var/lib/dpkg/lock-frontend' means another apt/dpkg process holds the package manager lock — usually unattended-upgrades, a previous apt run, or cloud-init auto-updates. Wait for it to finish (ps aux | grep apt), or kill the stuck process if no apt is running, then run sudo dpkg --configure -a before installing again.",
+    cause: "dpkg/apt uses lock files (/var/lib/dpkg/lock, lock-frontend, /var/lib/apt/lists/lock) to prevent concurrent package operations. The lock is held during any apt install/upgrade/autoremove, including background services like unattended-upgrades on Ubuntu and cloud-init boot-time updates. If a previous apt process was killed mid-run, or the system rebooted during an upgrade, the lock may remain or dpkg may be in a half-configured state.",
+    badCode: `# Wrong 1: running apt while unattended-upgrades is running
+$ sudo apt install nginx
+E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 12345 (apt-get)
+
+# Wrong 2: deleting lock files while apt is still running
+$ sudo rm /var/lib/dpkg/lock-frontend
+# apt process is still holding the lock; dpkg state can corrupt
+
+# Wrong 3: previous apt was killed mid-install
+# system left in half-configured state
+$ sudo apt install nginx
+E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a'
+
+# Wrong 4: cloud-init running apt on first boot`,
+    goodCode: `# Fix 1: see which process holds the lock
+$ ps aux | grep -E 'apt|dpkg|unattended'
+$ sudo fuser -v /var/lib/dpkg/lock-frontend
+
+# Fix 2: if it is unattended-upgrades, wait a minute or stop it
+$ sudo systemctl stop unattended-upgrades
+# or wait: sudo lsof /var/lib/dpkg/lock-frontend
+
+# Fix 3: if apt is stuck with no activity, kill it
+$ sudo kill 12345
+$ sudo kill -9 12345   # if it does not die
+
+# Fix 4: finish interrupted dpkg state
+$ sudo dpkg --configure -a
+$ sudo apt --fix-broken install
+
+# Fix 5: remove stale locks ONLY if no apt process is running
+$ ps aux | grep -E 'apt|dpkg'
+# if nothing printed:
+$ sudo rm /var/lib/apt/lists/lock
+$ sudo rm /var/cache/apt/archives/lock
+$ sudo rm /var/lib/dpkg/lock-frontend
+$ sudo rm /var/lib/dpkg/lock
+
+# Fix 6: disable auto-updates temporarily during maintenance
+# /etc/apt/apt.conf.d/20auto-upgrades
+# APT::Periodic::Unattended-Upgrade "0";`,
+    steps: [
+      "Check the holding process: ps aux | grep -E 'apt|dpkg' and fuser -v /var/lib/dpkg/lock-frontend",
+      "If unattended-upgrades is running, wait 1-2 minutes or stop it: sudo systemctl stop unattended-upgrades",
+      "If the process is stuck, kill it: sudo kill <pid> (then -9 if needed)",
+      "Finish any interrupted dpkg state: sudo dpkg --configure -a",
+      "Only if no apt/dpkg process is running, remove stale locks in /var/lib/dpkg and /var/lib/apt/lists",
+      "Retry: sudo apt update && sudo apt install <package>"
+    ],
+    faqs: [
+      {q: "Is it safe to delete the lock files?", a: "Only when you confirmed no apt/dpkg process is running (ps aux | grep apt is empty). Deleting while a process holds the lock can leave dpkg in an inconsistent state. Prefer waiting or killing the process first."},
+      {q: "What is unattended-upgrades?", a: "A background apt service on Ubuntu that installs security updates automatically. It takes the lock periodically, usually for seconds to a couple of minutes. Check with systemctl status unattended-upgrades."},
+      {q: "What does 'dpkg was interrupted' mean?", a: "A previous dpkg run was killed or crashed mid-install. Run sudo dpkg --configure -a to finish it, then sudo apt --fix-broken install for missing dependencies."},
+      {q: "Why does it keep happening on a fresh cloud VM?", a: "cloud-init runs apt update/install on first boot to install packages and set up the instance. Wait a minute or check cloud-init status --wait before running apt."},
+      {q: "Can I disable auto-upgrades permanently?", a: "Yes: edit /etc/apt/apt.conf.d/20auto-upgrades and set APT::Periodic::Unattended-Upgrade \"0\"; or systemctl disable --now unattended-upgrades. Still apply security patches manually."}
+    ],
+    related: ['linux-service-failed-to-start', 'linux-no-space-left-on-device'],
+    deepDive: [
+      {
+        heading: 'What holds the lock: fuser and lsof',
+        blocks: [
+          "`sudo fuser -v /var/lib/dpkg/lock-frontend` prints the PID and command holding the file. `sudo lsof /var/lib/dpkg/lock-frontend` gives the same with more detail.",
+          "The error message already includes the PID and process name: It is held by process 12345 (apt-get). Check `ps -p 12345 -o pid,cmd` to see what it is."
+        ]
+      },
+      {
+        heading: 'dpkg half-configured state',
+        blocks: [
+          "If apt/dpkg was killed mid-operation, packages are left in 'half-configured' state. apt refuses new installs until fixed.",
+          "Fix: `sudo dpkg --configure -a` finishes pending configuration. Then `sudo apt --fix-broken install` resolves unmet dependencies. This is safer than deleting locks."
+        ]
+      },
+      {
+        heading: 'The four lock files',
+        blocks: [
+          "dpkg: /var/lib/dpkg/lock and /var/lib/dpkg/lock-frontend. apt lists: /var/lib/apt/lists/lock. apt cache: /var/cache/apt/archives/lock.",
+          "All must be free to run an apt install. The error names the exact one held. Check ps for any apt/dpkg process before removing any lock file."
+        ]
+      },
+      {
+        heading: 'Cloud-init and unattended-upgrades timing',
+        blocks: [
+          "Fresh Ubuntu cloud VMs run cloud-init apt operations on first boot. `cloud-init status --wait` blocks until it finishes — useful in provisioning scripts.",
+          "unattended-upgrades runs via apt-daily.timer / apt-daily-upgrade.timer (systemd timers). Check `systemctl list-timers apt-daily*` and stop/disable if you need deterministic apt runs."
+        ]
+      }
+    ],
+    searchKeywords: ["could not get lock /var/lib/dpkg/lock-frontend", "ubuntu apt lock error", "dpkg lock frontend", "apt could not get lock", "ubuntu apt-get lock fix"]
+  },
+  {
+    slug: 'linux-cron-job-not-running',
+    title: "Fix Linux: Cron job not running (debug & fix)",
+    exactMessage: `/bin/sh: 1: /home/deploy/backup.sh: not found\n/bin/bash^M: bad interpreter: No such file or directory`,
+    metaTitle: "Fix Linux: Cron Job Not Running (Troubleshooting)",
+    metaDescription: "Fix Linux cron job not executing. Check CRLF line endings (^M), use absolute paths in PATH, verify permissions and inspect /var/log/syslog cron logs.",
+    shortAnswer: "Linux cron job not running is usually caused by one of: CRLF (^M) line endings in the script (edited on Windows), relative paths or missing PATH in cron's minimal environment, missing execute permission on the script, or wrong crontab schedule. Log output with >> /tmp/cron.log 2>&1 and check /var/log/syslog or journalctl -u cron.",
+    cause: "cron runs jobs with a minimal environment: PATH is usually /usr/bin:/bin (no /usr/local/bin, no nvm/cargo paths), HOME is set, but user profile files (.bashrc) are not loaded. Scripts edited on Windows have CRLF (\\r\\n) line endings — the shebang becomes /bin/bash^M which does not exist. Output/errors are emailed (often nowhere on servers), so failures are silent unless you redirect logs.",
+    badCode: `# Wrong 1: CRLF line endings from Windows
+$ file backup.sh
+backup.sh: Bourne-Again shell script, ASCII text executable, with CRLF line terminators
+$ /home/deploy/backup.sh
+/bin/bash^M: bad interpreter: No such file or directory
+
+# Wrong 2: relative path or PATH missing node/python from nvm
+# crontab:
+0 2 * * * cd /srv/app && node backup.js
+# cron PATH is /usr/bin:/bin; nvm node is in ~/.nvm/versions/node/... -> not found
+
+# Wrong 3: script not executable and invoked as ./backup.sh
+0 2 * * * /home/deploy/backup.sh
+# Permission denied (no x bit)
+
+# Wrong 4: no log redirection -> errors vanish
+0 2 * * * /home/deploy/backup.sh
+# output emailed to local mail (often unread) or lost
+
+# Wrong 5: % in crontab is treated as newline
+0 2 * * * date +%Y-%m-%d >> /var/log/date.log
+# % must be escaped as \\% in crontab`,
+    goodCode: `# Fix 1: convert CRLF to LF
+$ sed -i 's/\\r$//' /home/deploy/backup.sh
+$ dos2unix /home/deploy/backup.sh   # if dos2unix installed
+$ file /home/deploy/backup.sh       # should say ASCII text executable (no CRLF)
+
+# Fix 2: use absolute paths and set PATH in the script/crontab
+$ which node
+/usr/bin/node
+# In crontab:
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+0 2 * * * /usr/bin/node /srv/app/backup.js >> /var/log/backup.log 2>&1
+
+# Fix 3: make the script executable
+$ chmod +x /home/deploy/backup.sh
+# or invoke explicitly: /bin/bash /home/deploy/backup.sh
+
+# Fix 4: always redirect output for debugging
+0 2 * * * /home/deploy/backup.sh >> /tmp/backup.log 2>&1
+
+# Fix 5: escape % in crontab
+0 2 * * * date +\\%Y-\\%m-\\%d >> /var/log/date.log
+
+# Fix 6: check cron logs
+$ grep CRON /var/log/syslog | tail -20
+$ journalctl -u cron -n 50 --no-pager
+$ systemctl status cron`,
+    steps: [
+      "Confirm the cron daemon is running: systemctl status cron (or crond on RHEL)",
+      "Check the cron log: grep CRON /var/log/syslog | tail -20 or journalctl -u cron",
+      "Run the exact command from the crontab manually in a shell to test it",
+      "Fix CRLF line endings: sed -i 's/\\r$//' script.sh and verify with file script.sh",
+      "Use absolute paths for binaries (which node, which python3) and scripts",
+      "Add >> /tmp/cron.log 2>&1 to the crontab line to capture output and errors"
+    ],
+    faqs: [
+      {q: "Why does my script work manually but fail in cron?", a: "cron runs with a minimal environment: PATH is /usr/bin:/bin, user profile (~/.bashrc) is not loaded. Use absolute binary paths or set PATH= at the top of the crontab."},
+      {q: "What is the ^M bad interpreter error?", a: "The script has Windows CRLF line endings. The shebang becomes /bin/bash^M (with a carriage return) which does not exist. Fix with sed -i 's/\\r$//' script.sh or dos2unix."},
+      {q: "Where do cron logs go?", a: "Debian/Ubuntu: /var/log/syslog (grep CRON). RHEL/CentOS: /var/log/cron. systemd systems: journalctl -u cron. If no log appears at all, the cron daemon may not be running."},
+      {q: "Why is my cron job not running at all?", a: "Check the schedule syntax (5 fields: min hour dom month dow), check crontab -l for the user that owns the job, ensure the script is executable, and confirm cron service is active. Also check /etc/cron.allow / cron.deny."},
+      {q: "How do I run a job every 5 minutes?", a: "*/5 * * * * /path/to/script.sh. Cron syntax: minute hour day-of-month month day-of-week. */5 means every 5th minute. Use crontab.guru to verify schedules."}
+    ],
+    related: ['linux-permission-denied', 'linux-service-failed-to-start'],
+    deepDive: [
+      {
+        heading: 'CRLF line endings: the ^M trap',
+        blocks: [
+          "Windows editors save lines ending with \\r\\n (CRLF). The kernel reads the shebang `/bin/bash\\r` as the interpreter path — which does not exist, so it prints `bad interpreter: No such file or directory`.",
+          "Detect: `file script.sh` shows 'with CRLF line terminators'. Fix: `sed -i 's/\\r$//' script.sh` or `dos2unix script.sh`. Verify with `head -1 script.sh | od -c` — no \\r before \\n."
+        ]
+      },
+      {
+        heading: 'cron minimal environment and PATH',
+        blocks: [
+          "cron starts jobs with PATH=/usr/bin:/bin (varies by distro) and does not source ~/.bashrc or ~/.profile. Tools in /usr/local/bin, ~/.nvm, ~/.local/bin are not found unless you set PATH.",
+          "Put `PATH=/usr/local/bin:/usr/bin:/bin` at the top of crontab (applies to all jobs) or in the script itself: `export PATH=...`. Use absolute paths for the script and the interpreter."
+        ]
+      },
+      {
+        heading: 'Capturing output: >> log 2>&1',
+        blocks: [
+          "By default cron emails stdout/stderr to the local user. On servers there may be no MTA, so errors are lost. Add `>> /tmp/cron.log 2>&1` to the crontab line to capture everything.",
+          "For production, log with rotation or use logger: `/path/script.sh 2>&1 | logger -t mybackup`. Then check `journalctl -t mybackup`."
+        ]
+      },
+      {
+        heading: 'Special characters in crontab: %',
+        blocks: [
+          "In crontab, `%` is treated as a newline — commands with `date +%Y-%m-%d` break. Escape it as `\\%`: `date +\\%Y-\\%m-\\%d`.",
+          "Other cron syntax: `*/5 * * * *` every 5 min, `@daily`, `@reboot`, `MAILTO=email` at top. Test with https://crontab.guru to verify the schedule before deploying."
+        ]
+      }
+    ],
+    searchKeywords: ["linux cron job not running", "cron job not executing", "bad interpreter no such file or directory cron", "crontab not working", "cron path issue"]
   }
 
 ];
