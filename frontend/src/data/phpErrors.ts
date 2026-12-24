@@ -588,5 +588,364 @@ ini_set('display_errors', '1');  // dev only
       }
     ],
     searchKeywords: ["php undefined variable", "undefined array key php", "php notice undefined variable", "php undefined index", "php 8 undefined variable warning"]
+  },
+  {
+    slug: 'php-headers-already-sent',
+    title: "Fix PHP: Warning: Cannot modify header information - headers already sent",
+    exactMessage: "Warning: Cannot modify header information - headers already sent by (output started at /var/www/html/config.php:1) in /var/www/html/login.php on line 12",
+    metaTitle: "Fix PHP Headers Already Sent (Cannot Modify Header Information)",
+    metaDescription: "Fix PHP 'headers already sent' warning. Remove whitespace before <?php, save without BOM, use output buffering and exit after header() redirects.",
+    shortAnswer: "PHP 'headers already sent' means something was printed to the browser before your header() call — whitespace before <?php, a UTF-8 BOM, a debug echo, or an included file that outputs. HTTP headers must be sent before any body content. Fix by removing the stray output, saving files without a BOM, using ob_start() output buffering, and calling exit right after header('Location: ...').",
+    cause: "PHP sends HTTP response headers together with the first byte of output. If you call header('Location: ...') or session_start() after any echo, HTML, whitespace, or BOM has already been sent, PHP cannot modify the headers and prints this warning. The warning names the file and line where the output started — that is where the stray character is. Common sources: a blank line before <?php, a UTF-8 BOM added by an editor, a debug var_dump left in a config file, or an include that has trailing whitespace.",
+    badCode: `<?php
+// login.php - blank line above <?php and echo before header()
+echo "Checking login...";
+session_start();
+header('Location: /dashboard');
+exit;
+
+// config.php - ends with a closing tag and a newline (output after ?>)
+?>`,
+    goodCode: `<?php
+// no whitespace before <?php, file saved as UTF-8 without BOM
+ob_start();                    // buffer output so headers can still be sent
+session_start();
+// ... validate credentials ...
+header('Location: /dashboard');
+exit;                          // stop the script right after the redirect
+
+// If you used ob_start(), flush the buffer at the end:
+// ob_end_flush();`,
+    steps: [
+      "Find the file and line named after 'output started at' in the warning — that is where output was first sent",
+      "Remove any whitespace, HTML, or echo before <?php — the opening tag must be the very first bytes of the file",
+      "Save the file as UTF-8 without BOM — a BOM is three invisible bytes that count as output",
+      "Remove debug var_dump/print_r/echo lines from included config files",
+      "Call exit; immediately after header('Location: ...') so the script does not continue and output more",
+      "If output is legitimately needed before headers, wrap the code in ob_start() at the top and use ob_end_flush() at the end"
+    ],
+    faqs: [
+      {q: "Why does this warning happen only on some pages?", a: "An included file (config, functions, header) outputs a stray character — whitespace, BOM, or a debug echo. That include runs on the affected pages but not on others."},
+      {q: "What is a UTF-8 BOM and how do I remove it?", a: "A BOM is three invisible bytes (EF BB BF) at the start of a file, added by some editors on Windows. Save the file as 'UTF-8 without BOM' — in VS Code click the encoding in the status bar and choose Save with Encoding, or in Notepad++ use Encoding > Convert to UTF-8 without BOM."},
+      {q: "Does ob_start() fix headers already sent?", a: "Yes if it is called before any output. It buffers the output so headers can still be set. If output was already sent, ob_start() is too late — the warning will still fire."},
+      {q: "Why do I need exit after header('Location: ...')?", a: "header() only adds a Location header. PHP continues executing the rest of the script unless you exit. The browser may receive the redirect plus body content, and later header() calls will fail."},
+      {q: "Can I use headers_sent() to debug?", a: "Yes: headers_sent($file, $line) returns true if headers were sent and fills $file/$line with the location of the first output. Use it to log the real source."}
+    ],
+    related: ['php-parse-error-syntax-error-unexpected', 'php-undefined-variable'],
+    deepDive: [
+      {
+        heading: "Reading 'output started at file:line'",
+        blocks: [
+          "The warning includes the exact file and line of the first output. That is your clue — go to that file and look at the very first bytes. A blank line before <?php, a BOM, or an echo/var_dump is the usual culprit.",
+          "If the file looks clean at that line, check the file encoding and any included file that runs before it. The output may be coming from an earlier include that has trailing whitespace after its closing ?> tag."
+        ]
+      },
+      {
+        heading: 'UTF-8 BOM: the invisible three bytes',
+        blocks: [
+          "Some editors on Windows save UTF-8 files with a BOM (EF BB BF). PHP reads those three bytes as output before the <?php tag, so any later header() call fails. The file looks fine in the editor but the bytes are there.",
+          "Fix it by saving without BOM: in VS Code click the encoding in the bottom status bar and choose 'Save with Encoding' > UTF-8. In Notepad++ use Encoding > Convert to UTF-8 without BOM."
+        ]
+      },
+      {
+        heading: 'Output buffering with ob_start()',
+        blocks: [
+          "ob_start() captures output in a buffer instead of sending it immediately. Headers can still be set while the buffer holds the content. If you need to discard the buffered output, call ob_end_clean(); to send it, call ob_end_flush().",
+          "Buffering must start before any output — put ob_start() as the first line after <?php. It does not fix output that was already sent before it."
+        ]
+      },
+      {
+        heading: 'Always exit after a redirect',
+        blocks: [
+          "header('Location: /login'); only sets the Location header. PHP continues executing the rest of the script — the browser may receive the redirect header plus the body of the page, and if the script calls header() again you get the same warning.",
+          "Best practice: header('Location: /login'); exit; — the exit stops the script immediately. This also prevents unauthorised users from seeing the rest of the protected page in the response body."
+        ]
+      }
+    ],
+    searchKeywords: ["php headers already sent", "cannot modify header information headers already sent", "php header redirect warning", "php output started at", "php ob_start headers already sent"]
+  },
+  {
+    slug: 'php-fatal-error-class-not-found',
+    title: "Fix PHP: Fatal error: Uncaught Error: Class 'X' not found",
+    exactMessage: "Fatal error: Uncaught Error: Class 'App\\Models\\User' not found in /var/www/html/index.php:15\nStack trace:\n#0 {main}\n  thrown in /var/www/html/index.php on line 15",
+    metaTitle: "Fix PHP Fatal Error: Class Not Found (Uncaught Error)",
+    metaDescription: "Fix PHP 'Class not found' fatal error. Check the namespace, use statements, Composer autoload, PSR-4 paths and file case sensitivity on Linux.",
+    shortAnswer: "PHP 'Class not found' means the class name you used does not match any loaded or autoloadable class. The usual causes are a missing use statement, a wrong namespace, Composer's autoloader not being included, or a file name whose case does not match the class name on a case-sensitive Linux server. Check the fully qualified name in the error message, run composer dump-autoload, and verify the file path matches PSR-4.",
+    cause: "PHP resolves a class name to a file via an autoloader — typically Composer's PSR-4 mapping. If the autoloader is not included, the namespace is wrong, or the file name case differs from the class name (Linux is case-sensitive), PHP cannot find the class and throws a fatal Error. The error names the fully qualified class and the file where the code tried to use it. In WordPress or plugin code, two plugins may also define the same class name, causing a conflict.",
+    badCode: `<?php
+// index.php - no autoloader, wrong namespace
+require 'src/Models/User.php';
+$user = new User();          // class is in namespace App\Models
+// Fatal error: Uncaught Error: Class 'User' not found
+
+// If the file is src/Models/user.php (lowercase) on Linux,
+// class User in src/Models/User.php is not found either.`,
+    goodCode: `<?php
+// index.php - composer autoload + correct namespace
+require __DIR__ . '/vendor/autoload.php';
+use App\Models\User;
+$user = new User();
+
+// src/Models/User.php
+// <?php
+// namespace App\Models;
+// class User { }`,
+    steps: [
+      "Read the class name in the error — use the fully qualified name including namespace if any",
+      "If the class is in a namespace, add a use statement at the top of the file or prefix the class with its full namespace",
+      "Make sure the Composer autoloader is included: require __DIR__.'/vendor/autoload.php';",
+      "Run composer dump-autoload if you added new classes or changed the autoload config",
+      "Check the file path and case — on Linux, src/Models/User.php must match the namespace and class name exactly",
+      "If a plugin or theme defines a conflicting class, rename the class or use a namespace"
+    ],
+    faqs: [
+      {q: "What is the difference between 'Class not found' and 'Call to undefined function'?", a: "Class not found is a class (autoloadable via PSR-4/Composer). Call to undefined function is a function — PHP functions are not autoloaded, they need the file to be required or the extension to be enabled."},
+      {q: "Why does it work on Windows but fail on Linux?", a: "Windows filesystems are case-insensitive, Linux is case-sensitive. src/Models/user.php works on Windows for class User, but fails on Linux — the file name must match the class name exactly."},
+      {q: "I added a class but it still says not found — why?", a: "Composer's autoload map is cached. Run composer dump-autoload after adding a new class or changing the namespace. The map is rebuilt from composer.json's PSR-4 settings."},
+      {q: "Do I need vendor/autoload.php in every file?", a: "Usually only in the entry point (index.php, a CLI script, a test bootstrap). Once included, the autoloader is registered for the whole request. Include it once per request."},
+      {q: "What is a fully qualified class name?", a: "A class name with its full namespace, optionally prefixed with a leading backslash: \\App\\Models\\User. Inside a namespaced file, an unqualified name like User resolves to CurrentNamespace\\User unless you add a use statement."}
+    ],
+    related: ['php-fatal-error-call-to-undefined-function', 'php-failed-to-open-stream-no-such-file'],
+    deepDive: [
+      {
+        heading: 'Read the fully qualified class name',
+        blocks: [
+          "The error shows the exact class name PHP tried to load: Class 'App\\Models\\User' not found. If you see a namespace, the code used a fully qualified name. If you see just 'User', the code was in the global namespace or missing a use statement.",
+          "In a namespaced file, new User() resolves to CurrentNamespace\\User. To use a class from another namespace, add use App\\Models\\User; at the top or write new \\App\\Models\\User()."
+        ]
+      },
+      {
+        heading: 'Composer PSR-4: how class names map to files',
+        blocks: [
+          "Composer's PSR-4 maps a namespace prefix to a directory: \"App\\\\\": \"src/\" means App\\Models\\User lives at src/Models/User.php. If the file is not there, the class is not found.",
+          "After adding a new class or changing composer.json, run composer dump-autoload. Composer rebuilds the autoload map. If you use classmap instead of PSR-4, dump-autoload is also required."
+        ]
+      },
+      {
+        heading: 'Case sensitivity on Linux',
+        blocks: [
+          "Linux filesystems are case-sensitive. The file src/Models/User.php must match the class name User exactly. src/Models/user.php will work on Windows and fail on Linux with Class not found.",
+          "Check every directory and file in the namespace path. A common bug: namespace App\\Models; but the file is in src/model/User.php (singular model vs plural Models)."
+        ]
+      },
+      {
+        heading: 'use statements and the global namespace',
+        blocks: [
+          "Inside a namespaced file, an unqualified class name is resolved relative to the current namespace. Without a use statement, new User() looks for CurrentNamespace\\User — not the global User.",
+          "Outside any namespace, new User() looks for the global User class. If your class is in App\\Models, use new \\App\\Models\\User() or add use App\\Models\\User; at the top."
+        ]
+      }
+    ],
+    searchKeywords: ["php class not found", "fatal error uncaught error class not found", "php class not found autoload", "php class not found composer", "class not found php 8"]
+  },
+  {
+    slug: 'php-failed-to-open-stream-no-such-file',
+    title: "Fix PHP: Warning: Failed to open stream / Failed opening required",
+    exactMessage: "Warning: include(config.php): Failed to open stream: No such file or directory in /var/www/html/index.php on line 5\nFatal error: require(): Failed opening required 'config.php' (include_path='.:/usr/share/php') in /var/www/html/index.php on line 5",
+    metaTitle: "Fix PHP Failed to Open Stream / Failed Opening Required",
+    metaDescription: "Fix PHP 'Failed to open stream' and 'Failed opening required'. Use __DIR__ for absolute paths, fix relative path mistakes and check file permissions.",
+    shortAnswer: "PHP 'Failed to open stream' means include/require could not find the file at the path you gave. Relative paths are resolved from the current working directory, not from the file that contains the include. Fix it by building an absolute path with __DIR__, checking that the file exists, and matching the case of the file name on Linux.",
+    cause: "PHP resolves a relative include path against the current working directory (the directory of the entry script, or the web server's CWD) plus the include_path from php.ini — not against the directory of the file that calls include. If the path is wrong, the file does not exist, the case differs on Linux, or open_basedir blocks it, PHP emits this warning and the require becomes a fatal error.",
+    badCode: `<?php
+// /var/www/html/admin/settings.php
+require 'config/settings.php';
+// PHP looks for /var/www/html/config/settings.php (CWD of index.php),
+// not /var/www/html/admin/config/settings.php`,
+    goodCode: `<?php
+require __DIR__ . '/../config/settings.php';   // relative to THIS file
+// or
+require dirname(__DIR__) . '/config/settings.php';
+
+// Check before require:
+// if (file_exists(__DIR__ . '/../config/settings.php')) { ... }`,
+    steps: [
+      "Read the path in the warning — it shows the exact path PHP tried",
+      "Use __DIR__ for paths relative to the current file: require __DIR__.'/config.php'",
+      "Check the file exists: if (!file_exists(__DIR__.'/config.php')) { ... }",
+      "On Linux, verify the case of directory and file names matches exactly",
+      "Check file permissions — the web server user needs read access (644 for files, 755 for directories)",
+      "If open_basedir is set, ensure the path is inside the allowed directories"
+    ],
+    faqs: [
+      {q: "Why does include work locally but not on the server?", a: "The current working directory is different. Locally you may run from the project root; on the server the entry script is in public/ or another directory, so a relative path resolves elsewhere. Use __DIR__ for a path anchored to the file."},
+      {q: "What is the difference between include and require?", a: "include emits a warning and continues if the file is missing. require emits a warning and stops with a fatal error. Use require for files the page cannot work without (config, database, autoloader)."},
+      {q: "__DIR__ vs dirname(__FILE__)", a: "They return the same directory — the directory of the current file. __DIR__ is the modern magic constant (PHP 5.3+). Use __DIR__; dirname(__FILE__) is an older equivalent."},
+      {q: "How do I see what path PHP actually tried?", a: "The warning prints the exact path. You can also var_dump(realpath(__DIR__.'/config.php')) — it returns false if the file does not exist or the path is wrong."},
+      {q: "What is open_basedir?", a: "A php.ini setting that restricts which directories PHP can read. A path outside the allowed directories triggers this warning. Check with ini_get('open_basedir')."}
+    ],
+    related: ['php-fatal-error-class-not-found', 'php-parse-error-syntax-error-unexpected'],
+    deepDive: [
+      {
+        heading: 'Relative paths are resolved from the working directory',
+        blocks: [
+          "PHP resolves a relative include path against the current working directory (getcwd()), not against the directory of the file that contains the include. The CWD is usually the directory of the entry script (index.php) or the web server root.",
+          "That is why require 'config/settings.php' works when called from index.php in the root, but fails when called from admin/settings.php. Use __DIR__ to anchor the path to the including file."
+        ]
+      },
+      {
+        heading: '__DIR__ and dirname(): build absolute paths',
+        blocks: [
+          "require __DIR__ . '/config.php' always looks next to the current file. require __DIR__ . '/../config.php' goes one level up. dirname(__DIR__) does the same for the parent directory.",
+          "Using __DIR__ makes the path independent of the working directory and the server configuration. It is the recommended way for all includes in modern PHP."
+        ]
+      },
+      {
+        heading: 'include_path from php.ini',
+        blocks: [
+          "The error message includes include_path='.:/usr/share/php'. PHP first tries the path you gave, then searches the include_path directories. If the file is not found anywhere, the warning fires.",
+          "Shared hosts sometimes set include_path to a PEAR directory. Relying on include_path is fragile — use explicit paths with __DIR__ instead."
+        ]
+      },
+      {
+        heading: 'Case sensitivity, permissions and open_basedir',
+        blocks: [
+          "On Linux, the path case must match exactly: Config/Settings.php is not the same as config/settings.php. Check with ls -l on the server.",
+          "The web server user (www-data, apache, nginx) must have read permission on the file and execute permission on the directories. 644 for files, 755 for directories. open_basedir can also block the path — check ini_get('open_basedir')."
+        ]
+      }
+    ],
+    searchKeywords: ["php failed to open stream", "php failed opening required", "php require no such file or directory", "php include path error", "php include failed to open stream"]
+  },
+  {
+    slug: 'php-cannot-redeclare-function',
+    title: "Fix PHP: Fatal error: Cannot redeclare function",
+    exactMessage: "Fatal error: Cannot redeclare my_helper() (previously declared in /var/www/html/helpers.php:3) in /var/www/html/helpers.php on line 3",
+    metaTitle: "Fix PHP Fatal Error: Cannot Redeclare Function",
+    metaDescription: "Fix PHP 'Cannot redeclare function'. Replace include with include_once, add function_exists guards, fix duplicate plugin/theme functions and Composer autoload.",
+    shortAnswer: "PHP 'Cannot redeclare function' means the same function name is defined more than once during one request. The usual causes are include instead of include_once, two plugins or theme files defining the same helper, or Composer autoload loading a file that you also require manually. Fix it with include_once/require_once, a function_exists() guard, or a namespace.",
+    cause: "PHP functions live in a single global table per request. You cannot define two functions with the same name. If a file is included twice, or two different files define the same function name, PHP throws a fatal error. In WordPress, the most common cause is a plugin and a theme (or two plugins) both defining a helper with the same name, or a child theme redefining a parent theme's function. Composer's autoload.files also loads a file automatically — requiring that same file manually causes the redeclare.",
+    badCode: `<?php
+// helpers.php
+function my_helper() { return 'ok'; }
+
+// index.php
+include 'helpers.php';
+include 'helpers.php';   // second include redeclares my_helper()
+// Fatal error: Cannot redeclare my_helper()`,
+    goodCode: `<?php
+require_once 'helpers.php';   // only included once
+
+// Or guard the declaration:
+if (!function_exists('my_helper')) {
+    function my_helper() { return 'ok'; }
+}
+
+// Or use a namespace:
+namespace MyApp;
+function my_helper() { return 'ok'; }`,
+    steps: [
+      "Read the error — it names the function and the file:line where it was previously declared",
+      "Find every file that defines the function: grep -rn 'function my_helper' .",
+      "Replace include/require with include_once/require_once where the file may be included twice",
+      "If two plugins or theme files define the same name, wrap one declaration in if (!function_exists('my_helper'))",
+      "If Composer autoload.files loads the file, remove any manual require for it",
+      "For new code, use a namespace to avoid global function name collisions"
+    ],
+    faqs: [
+      {q: "Can I undefine a function in PHP?", a: "No. Functions cannot be undefined after declaration. Use a different name, a namespace, or a function_exists() guard to prevent the second declaration."},
+      {q: "Why does this happen only after installing a plugin?", a: "Two plugins (or a plugin and the theme) define the same function name. Search the codebase for the function name to find both definitions."},
+      {q: "Is function_exists() expensive?", a: "Negligible. It is a hash lookup in the function table. It is the standard guard in WordPress plugins and themes."},
+      {q: "What is the difference between include and include_once?", a: "include re-executes the file every time. include_once checks if the file was already included and skips the second include. Same for require_once."},
+      {q: "Can I use anonymous functions to avoid this?", a: "Yes. Closures are not global named functions, so they cannot collide. Use closures for callbacks and hooks when a global function is not required."}
+    ],
+    related: ['php-fatal-error-call-to-undefined-function', 'php-fatal-error-class-not-found'],
+    deepDive: [
+      {
+        heading: 'include vs include_once: the simplest fix',
+        blocks: [
+          "If the same file is included twice, PHP executes it twice and the function declaration runs twice — fatal error. replace include with include_once (or require_once) to load it only once.",
+          "The error message names the file and line of the previous declaration. If both file:line are the same, the file was included twice. If they differ, two different files define the same function name."
+        ]
+      },
+      {
+        heading: 'function_exists guard for plugins and themes',
+        blocks: [
+          "In WordPress, plugins and themes often provide the same helper names. Wrap your declaration: if (!function_exists('my_helper')) { function my_helper() { ... } }. Then whichever loads first wins and the second does not redeclare.",
+          "The guard is the standard way to avoid redeclare when you cannot rename the function (for example, a theme used by multiple child themes)."
+        ]
+      },
+      {
+        heading: 'Composer autoload files: do not load twice',
+        blocks: [
+          "Composer's autoload.files option automatically requires a file on every request. If you also call require 'helpers.php' manually, the file runs twice — function redeclare.",
+          "Check composer.json for autoload.files entries. Remove the manual require, or remove the autoload entry and keep the manual include_once. Do not do both."
+        ]
+      },
+      {
+        heading: 'Namespaces: the clean separation',
+        blocks: [
+          "A function inside namespace MyPlugin; is MyPlugin\\my_helper(), not the global my_helper(). Two plugins can both define my_helper() in their own namespaces without collision.",
+          "Call it with the fully qualified name: \\MyPlugin\\my_helper(). Modern PHP code should use namespaces for all packages and plugins."
+        ]
+      }
+    ],
+    searchKeywords: ["php cannot redeclare function", "fatal error cannot redeclare", "php redeclare function fix", "wordpress cannot redeclare function", "php function_exists guard"]
+  },
+  {
+    slug: 'php-array-to-string-conversion',
+    title: "Fix PHP: Warning: Array to string conversion",
+    exactMessage: "Warning: Array to string conversion in /var/www/html/index.php on line 20",
+    metaTitle: "Fix PHP Warning: Array to String Conversion",
+    metaDescription: "Fix PHP 'Array to string conversion' warning. Do not echo an array — use implode for lists, print_r or var_dump to debug, and json_encode for APIs.",
+    shortAnswer: "PHP 'Array to string conversion' means you used an array where a string is expected — typically echo, print, string concatenation, or a double-quoted string. Use implode() to join a list of strings, json_encode() to output data for an API, or print_r()/var_dump() to debug. Check the variable with is_array() before echoing it.",
+    cause: "PHP automatically converts a string to a number when needed, but an array has no string representation. When you echo an array, concatenate it with '.', or put it inside double quotes, PHP emits this warning and prints the literal word Array. The line number in the warning points to the expression where the array met a string context. Common sources: a database row fetched as an array, a multi-select form field ($_POST['tags'] is an array), or a function that returns an array but the caller expects a string.",
+    badCode: `<?php
+$colors = ['red', 'green', 'blue'];
+echo $colors;                       // Warning: Array to string conversion
+echo "Colors: " . $colors;          // same warning
+echo "Pick: $colors";               // same warning inside double quotes`,
+    goodCode: `<?php
+$colors = ['red', 'green', 'blue'];
+echo implode(', ', $colors);        // red, green, blue
+echo json_encode($colors);          // ["red","green","blue"]
+print_r($colors);                   // debugging only`,
+    steps: [
+      "Read the warning — it names the file and line of the array-to-string operation",
+      "Check the variable on that line with var_dump() or is_array()",
+      "If it is a list of strings, use implode(', ', $array)",
+      "If you are sending data to JavaScript or an API, use json_encode($array)",
+      "If you only need to debug, use print_r() or var_dump() — never echo an array",
+      "For a form field that submits multiple values (name='tags[]'), handle the array explicitly"
+    ],
+    faqs: [
+      {q: "Why is it a warning and not a fatal error?", a: "PHP prints the literal text Array and continues. It is a warning — the script does not stop. But the output is almost certainly wrong, so fix the code."},
+      {q: "What is the difference from 'Cannot use object of type stdClass as array'?", a: "Array to string conversion is using an array in a string context. stdClass as array is the opposite — using array syntax on an object. Both are type mismatches with different fixes."},
+      {q: "How do I print an array?", a: "Use print_r($array) or var_dump($array) for debugging, json_encode($array) for structured output, or implode(', ', $array) for a simple comma-separated string. Never echo an array directly."},
+      {q: "Does implode work on numbers?", a: "Yes — implode converts scalar values (strings, ints, floats) to strings. It does not work on nested arrays; for nested arrays use json_encode or a recursive function."},
+      {q: "How do I debug which array is causing the warning?", a: "The warning line number is the expression. Add var_dump($variable) before that line to see the array, or wrap the expression in is_array($variable) ? implode(',', $variable) : $variable."}
+    ],
+    related: ['php-undefined-variable', 'php-fatal-error-allowed-memory-size-exhausted'],
+    deepDive: [
+      {
+        heading: 'Where PHP converts arrays to strings',
+        blocks: [
+          "String context means echo, print, concatenation with '.', and interpolation inside double-quoted strings. Passing an array to a string function like strlen() or str_replace() also triggers the warning.",
+          "In all these cases PHP has no string representation for an array. It prints the word Array and emits the warning. The fix is always to convert explicitly — implode or json_encode."
+        ]
+      },
+      {
+        heading: 'implode vs json_encode vs print_r',
+        blocks: [
+          "implode(', ', $array) joins a flat array of strings into one string — for display like 'red, green, blue'. json_encode($array) produces JSON — for APIs and JavaScript. print_r/var_dump are for debugging only — never in production output.",
+          "For a list of numbers, implode still works (numbers are converted to strings). For nested arrays, implode fails (nested array to string) — use json_encode."
+        ]
+      },
+      {
+        heading: 'Finding the array that broke it',
+        blocks: [
+          "The warning line number is the expression where the array met a string context. Add var_dump($variable) on the previous line to inspect it. If the variable is an array, decide how to display it.",
+          "For form fields, name='tags[]' makes $_POST['tags'] an array. If you echo it directly you get the warning. Loop or implode the array instead."
+        ]
+      },
+      {
+        heading: 'Nested arrays and objects',
+        blocks: [
+          "A nested array inside implode also triggers the warning — the inner array becomes Array. Use json_encode for nested structures.",
+          "A stdClass object has a different error: Cannot use object of type stdClass as array. Access its properties with -> instead of [] or cast it with (array) $obj."
+        ]
+      }
+    ],
+    searchKeywords: ["php array to string conversion", "array to string conversion warning", "php echo array", "php implode array", "php array to string fix"]
   }
+
 ];

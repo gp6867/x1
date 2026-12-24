@@ -200,6 +200,11 @@ const ROUTE_MAP = {
   '/php-errors/php-parse-error-syntax-error-unexpected': '/php-errors/php-parse-error-syntax-error-unexpected',
   '/php-errors/php-maximum-execution-time-exceeded': '/php-errors/php-maximum-execution-time-exceeded',
   '/php-errors/php-undefined-variable': '/php-errors/php-undefined-variable',
+  '/php-errors/php-headers-already-sent': '/php-errors/php-headers-already-sent',
+  '/php-errors/php-fatal-error-class-not-found': '/php-errors/php-fatal-error-class-not-found',
+  '/php-errors/php-failed-to-open-stream-no-such-file': '/php-errors/php-failed-to-open-stream-no-such-file',
+  '/php-errors/php-cannot-redeclare-function': '/php-errors/php-cannot-redeclare-function',
+  '/php-errors/php-array-to-string-conversion': '/php-errors/php-array-to-string-conversion',
 };
 
 const PORT = 4173;
