@@ -1266,4 +1266,40 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>weekly</changefreq>
+      <priority>0.8</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-nullpointerexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-classnotfoundexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-arrayindexoutofboundsexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-numberformatexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-compile-error-cannot-find-symbol</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>

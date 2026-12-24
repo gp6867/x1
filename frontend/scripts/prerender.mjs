@@ -221,6 +221,12 @@ const ROUTE_MAP = {
   '/linux-errors/linux-port-already-in-use': '/linux-errors/linux-port-already-in-use',
   '/linux-errors/linux-killed-process-out-of-memory': '/linux-errors/linux-killed-process-out-of-memory',
   '/linux-errors/linux-cannot-open-shared-object-file': '/linux-errors/linux-cannot-open-shared-object-file',
+  '/java-errors': '/java-errors',
+  '/java-errors/java-nullpointerexception': '/java-errors/java-nullpointerexception',
+  '/java-errors/java-classnotfoundexception': '/java-errors/java-classnotfoundexception',
+  '/java-errors/java-arrayindexoutofboundsexception': '/java-errors/java-arrayindexoutofboundsexception',
+  '/java-errors/java-numberformatexception': '/java-errors/java-numberformatexception',
+  '/java-errors/java-compile-error-cannot-find-symbol': '/java-errors/java-compile-error-cannot-find-symbol',
 };
 
 const PORT = 4173;
