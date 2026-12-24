@@ -1554,6 +1554,552 @@ public static int safeDivide(int a, int b, int defaultVal) {
       }
     ],
     searchKeywords: ["java arithmeticexception division by zero", "java / by zero", "java divide by zero exception", "fix arithmetic exception java", "java integer division by zero"]
+  },
+  {
+    slug: 'java-outofmemoryerror-metaspace',
+    title: "Fix Java: java.lang.OutOfMemoryError: Metaspace",
+    exactMessage: `java.lang.OutOfMemoryError: Metaspace`,
+    metaTitle: "Fix Java OutOfMemoryError: Metaspace (ClassLoader)",
+    metaDescription: "Fix java.lang.OutOfMemoryError: Metaspace in Java. Raise -XX:MaxMetaspaceSize, find classloader leaks with jcmd and fix dynamic class generation.",
+    shortAnswer: "Java OutOfMemoryError: Metaspace means the JVM ran out of native memory for class metadata — classes, methods, constant pools. Fix by raising -XX:MaxMetaspaceSize (e.g. 512m), finding the classloader leak (reloaded webapps, generated proxies, Groovy/SpEL scripts), and disabling the leak by fixing the classloader references.",
+    cause: "Metaspace holds class metadata (not objects — those are in heap). It grows with every loaded class. Common causes: a classloader leak (a webapp redeployed many times with the old classloader still referenced), dynamic class generation (CGLIB proxies, Groovy scripts, JSP recompiles, LambdaMetafactory without caching), or a genuinely huge classpath. Default MaxMetaspaceSize is unlimited — it grows until native memory is exhausted, then throws this error.",
+    badCode: `// Wrong 1: redeploying a webapp hundreds of times in the same JVM
+// each redeploy loads a new classloader -> old classes leak
+// eventually:
+// java.lang.OutOfMemoryError: Metaspace
+
+// Wrong 2: generating proxies per request without caching
+for (int i = 0; i < 100000; i++) {
+    Enhancer enhancer = new Enhancer();
+    enhancer.setSuperclass(Service.class);
+    Service proxy = (Service) enhancer.create();   // new class every time
+}
+
+// Wrong 3: evaluating a script per request (Groovy/SpEL/JEXL)
+for (String expr : expressions) {
+    // each eval compiles a new class -> metaspace fills
+    parser.parseExpression(expr).getValue();
+}
+
+// Wrong 4: unlimited metaspace with no container limit
+// JVM can grow metaspace until the OS kills the container (OOMKilled)`,
+    goodCode: `// Fix 1: cap metaspace and monitor it
+// java -XX:MaxMetaspaceSize=512m -XX:MetaspaceSize=256m -jar app.jar
+// -XX:MetaspaceSize is the initial sizing threshold for GC
+// check current usage:
+// jcmd <pid> VM.metaspace or jstat -gcmetacapacity <pid>
+
+// Fix 2: cache generated classes / proxies
+private static final Map<Class<?>, Service> PROXY_CACHE = new ConcurrentHashMap<>();
+Service getProxy(Class<?> type) {
+    return PROXY_CACHE.computeIfAbsent(type, t -> createProxy(t));
+}
+
+// Fix 3: cache compiled SpEL expressions
+Expression exp = parser.parseExpression(expr);
+exp.getValue(context);   // re-parse only on cache miss
+// use Caffeine/Guava cache with bounded size
+
+// Fix 4: fix classloader leaks in servlet containers
+// - avoid storing ThreadLocal with classes from a reloaded webapp
+// - deregister JDBC drivers / MBeans in ServletContextListener
+// - check for static references to the webapp classloader
+
+// Fix 5: diagnose a classloader leak with a heap dump
+// -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/tmp/heap.hprof
+// in Eclipse MAT: look for multiple ClassLoader instances retained
+// (duplicate webapp classes in Leak Suspects)`,
+    steps: [
+      "Read the error — it says OutOfMemoryError: Metaspace (class metadata, not heap)",
+      "Check current usage: jcmd <pid> VM.metaspace or jstat -gcmetacapacity <pid>",
+      "Cap metaspace: add -XX:MaxMetaspaceSize=512m (and -XX:MetaspaceSize=256m) to the JVM flags",
+      "If it happens after redeploys, suspect classloader leaks — count loaded classes with jcmd <pid> GC.class_stats",
+      "Generate a heap dump (-XX:+HeapDumpOnOutOfMemoryError) and inspect it in Eclipse MAT for duplicate classloaders",
+      "Fix the leak: cache generated proxies, deregister drivers/MBeans in listeners, avoid static refs to webapp classes"
+    ],
+    faqs: [
+      {q: "What is the difference between Metaspace and heap?", a: "Heap holds objects (your data — new instances). Metaspace holds class metadata (bytecode, method bytecode, constant pool) in native memory. Metaspace OOM means too many classes are loaded or classloaders leaked."},
+      {q: "Is MaxMetaspaceSize unlimited by default?", a: "Yes — by default Metaspace grows as needed until native memory is exhausted (then the JVM is often killed by the OS before throwing). Set -XX:MaxMetaspaceSize to fail fast with a clear error instead."},
+      {q: "How do I detect a classloader leak?", a: "Check loaded class count over time: jstat -class <pid> or jcmd <pid> GC.class_stats. In a heap dump (Eclipse MAT), search for multiple instances of the same ClassLoader or duplicated webapp classes in the leak suspects."},
+      {q: "Why does Metaspace grow on every request?", a: "Dynamic class generation — CGLIB proxies, Groovy/SpEL scripts, reflective access to annotated classes creating proxies. Cache the generated class/proxy and reuse it; do not recreate per request."},
+      {q: "Does Metaspace OOM mean I should raise the limit?", a: "As a temporary fix, yes. But unbounded growth is a leak — raising the limit only delays the crash. Fix the leak first; then set a reasonable MaxMetaspaceSize (256m-512m usually enough)."}
+    ],
+    related: ['java-outofmemoryerror-java-heap-space', 'java-classnotfoundexception'],
+    deepDive: [
+      {
+        heading: 'Metaspace vs heap: two memory areas',
+        blocks: [
+          "Heap (-Xmx) holds objects your program allocates. Metaspace holds class metadata — the JVM's representation of every loaded class (bytecode, method table, constant pool) — allocated in native memory.",
+          "Metaspace OOM therefore points to classes/classloaders, not your data. Use jcmd <pid> VM.metaspace to see committed/used and class loader counts."
+        ]
+      },
+      {
+        heading: 'Classloader leaks in servlet containers',
+        blocks: [
+          "Tomcat redeploys a webapp by creating a new WebappClassLoader. If something (a ThreadLocal, static registry, JDBC driver, MBean) holds a reference to the old classloader, the old classes never unload — Metaspace grows with every redeploy.",
+          "Fix in ServletContextListener: deregister JDBC drivers (DriverManager.deregisterDriver), MBeans (MBeanServer unregister), clear static caches, shut down thread pools. Use jcmd or MAT to confirm duplicate classloaders."
+        ]
+      },
+      {
+        heading: 'Dynamic class generation: proxies, scripts, lambdas',
+        blocks: [
+          "CGLIB Enhancer, JDK Proxy, Groovy/SpEL/JEXL, Mockito mocks, and some serializers generate a new class per call if not cached. Repeated calls fill Metaspace.",
+          "Cache the generated proxy/expression by key (target class, expression string). For lambdas, reuse the same lambda instance in a field — do not rebuild per call."
+        ]
+      },
+      {
+        heading: 'Cap + monitor: -XX:MaxMetaspaceSize and jcmd',
+        blocks: [
+          "Set -XX:MaxMetaspaceSize=512m -XX:MetaspaceSize=256m. The first bounds growth; the second sets the initial threshold for GC. Without MaxMetaspaceSize the JVM grows until the OS kills it.",
+          "Monitor with jcmd <pid> VM.metaspace (Java 13+) or jstat -gcmetacapacity <pid> (classes, metaspace MB, capacity). Alert when used > 80% — catch the leak before it crashes."
+        ]
+      }
+    ],
+    searchKeywords: ["java outofmemoryerror metaspace", "metaspace oom java", "java metaspace error", "java classloader leak metaspace", "maxmetaspacesize java"]
+  },
+  {
+    slug: 'java-noclassdeffounderror',
+    title: "Fix Java: java.lang.NoClassDefFoundError",
+    exactMessage: `Exception in thread "main" java.lang.NoClassDefFoundError: com/example/Helper`,
+    metaTitle: "Fix Java NoClassDefFoundError (Class Missing at Runtime)",
+    metaDescription: "Fix java.lang.NoClassDefFoundError. Class was present at compile time but missing or failed to initialize at runtime. Check classpath, JAR packaging and static init.",
+    shortAnswer: "Java NoClassDefFoundError means a class that existed at compile time could not be found (or failed to initialize) at runtime. Fix missing JARs on the classpath, rebuild the fat JAR, or check the initial cause — if the class's static block threw, you get ExceptionInInitializerError first. It differs from ClassNotFoundException (explicit Class.forName).",
+    cause: "The JVM loads classes lazily. NoClassDefFoundError (an Error) is thrown when the JVM needs a class that was available during compilation but cannot load at runtime — the class file is missing from the classpath, the JAR changed, a static initializer threw an earlier exception (ExceptionInInitializerError), or a test/provided scope excluded the dependency. Common in Android (multidex), Spring Boot (missing starter), and mixed Java versions.",
+    badCode: `// Wrong 1: dependency scope test/provided — not packaged
+// pom.xml: <scope>test</scope> for a runtime library
+// -> ClassNotFoundException/NoClassDefFoundError at runtime
+
+// Wrong 2: fat JAR without the dependency
+// mvn package (no shade/assembly plugin) -> thin JAR
+// runtime: NoClassDefFoundError: org/apache/commons/lang3/StringUtils
+
+// Wrong 3: static initializer failed earlier
+class Config {
+    static final String PATH = loadMissingFile(); // throws RuntimeException
+}
+// first use: ExceptionInInitializerError
+// second use: NoClassDefFoundError: Could not initialize class Config
+
+// Wrong 4: Android multidex missing
+// over 65536 methods, no multiDexEnabled true -> NoClassDefFoundError`,
+    goodCode: `// Fix 1: add the dependency to the runtime classpath
+// pom.xml
+// <dependency>
+//   <groupId>org.apache.commons</groupId>
+//   <artifactId>commons-lang3</artifactId>
+//   <version>3.14.0</version>
+//   <scope>compile</scope>  // compile or runtime — not test/provided
+// </dependency>
+
+// Fix 2: build a fat JAR for standalone apps
+// Maven (maven-shade-plugin):
+//   mvn package -> target/app-jar-with-dependencies.jar
+// Spring Boot: spring-boot-maven-plugin repackage -> executable JAR
+// verify the class is inside:
+//   jar tf target/app.jar | grep commons/lang3
+
+// Fix 3: check classpath on the server
+// java -cp "lib/*:app.jar" com.example.Main
+// print classpath at startup:
+// System.out.println(System.getProperty("java.class.path"));
+
+// Fix 4: Android - enable multidex
+// build.gradle:
+// android { defaultConfig { multiDexEnabled true } }
+
+// Fix 5: static initializer failures - find the FIRST exception
+// scan logs for ExceptionInInitializerError before NoClassDefFoundError
+// catch and log in the static block:
+static {
+    try { PATH = loadMissingFile(); }
+    catch (Exception e) { throw new RuntimeException("config load failed", e); }
+}`,
+    steps: [
+      "Read the error — it names the missing class (com/example/Helper)",
+      "Search logs earlier for ExceptionInInitializerError — that is the root cause if present",
+      "Check the class is on the runtime classpath: java -cp ... and jar tf app.jar | grep Helper",
+      "Verify the dependency scope — provided/test will not be packaged; change to compile/runtime",
+      "For standalone JARs, use maven-shade-plugin or Spring Boot repackage",
+      "For Android, enable multidex and check minSdk"
+    ],
+    faqs: [
+      {q: "What is the difference between ClassNotFoundException and NoClassDefFoundError?", a: "ClassNotFoundException is thrown when you call Class.forName() and the class is not found (checked, catchable). NoClassDefFoundError is thrown when the JVM needs a class during normal execution and cannot load it (Error, usually indicates compile-time/runtime mismatch)."},
+      {q: "Why is there an ExceptionInInitializerError earlier in the log?", a: "The class was found the first time but its static initializer threw an exception. On the second use, the JVM remembers the failure and throws NoClassDefFoundError: Could not initialize class X. Fix the static block, not the classpath."},
+      {q: "How do I confirm the class is in the JAR?", a: "Run jar tf your-app.jar | grep path/to/Class. If not present, the dependency was not packaged. Check Maven/Gradle scope and the fat JAR plugin config."},
+      {q: "Why does it work in the IDE?", a: "The IDE compiles and runs against the full Maven/Gradle classpath including test/provided deps. When running from a packaged JAR, only packaged dependencies are available. Match the IDE run to the packaged runtime."},
+      {q: "How do I fix NoClassDefFoundError in Android?", a: "Enable multidex (multiDexEnabled true in build.gradle) and extend MultiDexApplication. Also check minSdkVersion and that the library version supports it."}
+    ],
+    related: ['java-classnotfoundexception', 'java-outofmemoryerror-metaspace'],
+    deepDive: [
+      {
+        heading: 'Error vs Exception: why NoClassDefFoundError is fatal',
+        blocks: [
+          "NoClassDefFoundError extends Error, not Exception — catching it is usually wrong; it signals a broken classpath/package. The JVM cannot proceed with execution that needs that class.",
+          "ClassNotFoundException extends Exception and is thrown by explicit Class.forName / classloader.loadClass. Different mechanism, different fix (classpath vs classloader)."
+        ]
+      },
+      {
+        heading: 'ExceptionInInitializerError: the hidden root cause',
+        blocks: [
+          "If a class's static initializer throws, the JVM wraps it in ExceptionInInitializerError (first use). Subsequent uses throw NoClassDefFoundError: Could not initialize class X.",
+          "Search the log for the earlier ExceptionInInitializerError — the stack trace shows the actual bug in the static block. Fix that; NoClassDefFoundError disappears."
+        ]
+      },
+      {
+        heading: 'Maven/Gradle scopes and fat JARs',
+        blocks: [
+          "Scopes: compile (default) → packaged; runtime → packaged but not on compile classpath; provided → not packaged (expects container); test → not packaged. A runtime dependency marked provided gives NoClassDefFoundError in standalone JAR.",
+          "Fat JARs: maven-shade-plugin creates an uber JAR; Spring Boot plugin repackages into a bootable JAR. After packaging, verify: jar tf target/app.jar | grep ClassName."
+        ]
+      },
+      {
+        heading: 'Runtime classpath and module issues (JPMS)',
+        blocks: [
+          "With Java modules (module-info.java), a class might be in a module not required by the current module — resolution fails at runtime with NoClassDefFoundError/IllegalAccessError.",
+          "For non-modular apps, System.getProperty(\"java.class.path\") prints the classpath; in a running process, `jcmd <pid> VM.system_properties | grep java.class.path` shows it. Compare with where the class actually is."
+        ]
+      }
+    ],
+    searchKeywords: ["java noclassdeffounderror", "java lang noclassdeffounderror", "fix noclassdeffounderror", "noclassdeffounderror classpath", "java class missing runtime"]
+  },
+  {
+    slug: 'java-sql-sqlexception-access-denied',
+    title: "Fix Java: java.sql.SQLException: Access denied for user",
+    exactMessage: `java.sql.SQLException: Access denied for user 'app'@'localhost' (using password: YES)`,
+    metaTitle: "Fix Java SQLException: Access Denied for User",
+    metaDescription: "Fix java.sql.SQLException 'Access denied for user'. Check DB credentials, grant privileges for the right host, verify TLS/SSL options and connection pool config.",
+    shortAnswer: "Java 'Access denied for user' is a MySQL/MariaDB authentication error — the username, password, or host grant is wrong. Fix by verifying the credentials in application.properties/env, granting privileges for the correct host (user@localhost vs user@%), and checking that the JDBC URL points at the intended database host.",
+    cause: "The MySQL server rejected the credentials from the JDBC connection. Causes: wrong password (env not set, typo), the user is granted only for host localhost while connecting from the app container via TCP (which appears as a different host), MySQL 8 caching_sha2_password auth not supported by an old Connector/J, or a different MySQL instance (Docker vs host, dev vs prod) than the one where the user exists.",
+    badCode: `// Wrong 1: wrong password in application.properties
+spring.datasource.url=jdbc:mysql://db:3306/app
+spring.datasource.username=app
+spring.datasource.password=changeme  // typo / outdated
+
+// Wrong 2: user exists only for localhost, app connects via TCP
+CREATE USER 'app'@'localhost' IDENTIFIED BY 'pw';
+// app container connects from 172.18.0.5 -> host appears as 172.18.0.5
+// 'app'@'localhost' does not match -> Access denied
+
+// Wrong 3: MySQL 8 caching_sha2_password + old driver
+// Connector/J 5.1 -> does not support caching_sha2_password
+// use Connector/J 8.x or alter user to mysql_native_password
+
+// Wrong 4: wrong host in JDBC URL
+// jdbc:mysql://localhost:3306/app  (inside Docker -> the container itself)`,
+    goodCode: `// Fix 1: verify credentials via env, not in source
+// application.properties
+// spring.datasource.url=${DB_URL}
+// spring.datasource.username=${DB_USER}
+// spring.datasource.password=${DB_PASS}
+// and set them in the container/host env
+
+// Fix 2: grant privileges for the host the app connects from
+// CREATE USER 'app'@'%' IDENTIFIED BY 'strong_pw';
+// GRANT ALL PRIVILEGES ON app.* TO 'app'@'%';
+// FLUSH PRIVILEGES;
+// or narrow: 'app'@'172.18.0.%' for a docker subnet
+
+// Fix 3: MySQL 8 auth plugin
+// use mysql-connector-j 8.x (supports caching_sha2_password)
+// or (legacy) alter user to mysql_native_password:
+// ALTER USER 'app'@'%' IDENTIFIED WITH mysql_native_password BY 'strong_pw';
+
+// Fix 4: correct JDBC URL for the environment
+// docker-compose service name:
+// jdbc:mysql://mysql:3306/app?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+
+// Fix 5: test the credentials from inside the app container
+// docker exec app sh -c 'mysql -h mysql -u app -p"$DB_PASS" app -e "SELECT 1"'
+
+// Fix 6: log the JDBC URL (without password) at startup
+// log.info("Connecting to {}", url.replaceAll("password=.*", "password=***"));`,
+    steps: [
+      "Read the error — it names the user and the host MySQL saw (e.g. 'app'@'localhost' or 'app'@'172.18.0.5')",
+      "Verify credentials: the username/password from env/properties match what MySQL has",
+      "Test the credentials manually: mysql -h <host> -P <port> -u <user> -p",
+      "If the host in the error differs from the grant, add a grant for that host pattern: CREATE USER 'app'@'172.18.0.%' ...",
+      "For MySQL 8, ensure Connector/J 8.x is used (caching_sha2_password support)",
+      "In Docker, use the service name as host (mysql) not localhost — localhost is the container itself"
+    ],
+    faqs: [
+      {q: "Why does 'app'@'localhost' fail when connecting from the app?", a: "MySQL grants are per user@host. If the app connects over TCP from another host/IP, MySQL sees that IP, not localhost. Create the user for the actual host (e.g. 'app'@'172.18.0.%') or for '%' (any host) with a strong password."},
+      {q: "Does the JDBC URL need any extra params?", a: "For MySQL 8 with SSL, the URL may need useSSL=false and allowPublicKeyRetrieval=true (dev only). For production, configure TLS properly with serverCertificate and clientCertificate parameters."},
+      {q: "What is caching_sha2_password?", a: "MySQL 8's default auth plugin. Older Connector/J (5.1) cannot authenticate with it and you get Access denied. Fix: upgrade to Connector/J 8.x or (legacy) switch the user to mysql_native_password."},
+      {q: "How do I check the grant exists?", a: "As root: SELECT user, host, plugin FROM mysql.user; SHOW GRANTS FOR 'app'@'localhost'; Compare the host with what the error shows."},
+      {q: "Why does it work locally but fail in Docker?", a: "localhost inside a container is the container itself. The DB is at the compose service name (mysql). Also Docker NAT may present the app's IP as 172.x — grant must cover it."}
+    ],
+    related: ['java-sqlexception-no-suitable-driver', 'java-nullpointerexception'],
+    deepDive: [
+      {
+        heading: 'The user@host grant model',
+        blocks: [
+          "MySQL matches the connecting client by user AND host pattern. The error message names the host MySQL saw: 'app'@'172.18.0.5'. A grant for 'app'@'localhost' does not cover it.",
+          "Inspect: SELECT user, host FROM mysql.user; SHOW GRANTS FOR 'app'@'172.18.0.5'; Use '%' for any host (careful with security) or the specific subnet (172.18.0.%)."
+        ]
+      },
+      {
+        heading: 'MySQL 8 auth plugins',
+        blocks: [
+          "MySQL 8 uses caching_sha2_password by default. Connector/J 8.x supports it; Connector/J 5.1 does not. Symptom: Access denied with a valid password on an old driver.",
+          "Options: upgrade connector-j to 8.x (recommended). Or ALTER USER 'app'@'%' IDENTIFIED WITH mysql_native_password BY '...'; as a migration stopgap."
+        ]
+      },
+      {
+        heading: 'Docker: localhost vs service name',
+        blocks: [
+          "Inside a container, localhost is the container itself. In docker-compose, use the service name (mysql, db) as the host; Docker DNS resolves it to the MySQL container.",
+          "If the app is on the host and MySQL is in a container, use 127.0.0.1 and ensure the port is published (-p 3306:3306). If MySQL is on the host and the app is in a container, use host.docker.internal (Docker Desktop) or the host IP."
+        ]
+      },
+      {
+        heading: 'Secure credentials: env, secrets, logging',
+        blocks: [
+          "Do not hardcode passwords in application.properties. Use ${DB_PASSWORD} from environment, Kubernetes Secret, Vault, or AWS Secrets Manager. Spring Boot supports spring.datasource.password=${DB_PASSWORD}.",
+          "Never log the JDBC URL with the password. If you log the URL, redact it: url.replaceAll(\"password=[^&]*\", \"password=***\"). Rotate credentials regularly."
+        ]
+      }
+    ],
+    searchKeywords: ["java sql exception access denied for user", "jdbc access denied mysql", "java mysql access denied", "spring boot database access denied", "jdbc connection access denied"]
+  },
+  {
+    slug: 'java-lang-illegalstateexception',
+    title: "Fix Java: java.lang.IllegalStateException",
+    exactMessage: `Exception in thread "main" java.lang.IllegalStateException: Stream already closed`,
+    metaTitle: "Fix Java IllegalStateException (Wrong State)",
+    metaDescription: "Fix java.lang.IllegalStateException in Java. The object is in the wrong state for the called method. Check lifecycle (closed, initialized, subscribed) before calling.",
+    shortAnswer: "Java IllegalStateException means a method was called at a time when the object's state did not allow it — the stream is already closed, the iterator not initialized, the component not started, or the builder is in an invalid step. Fix by checking state before calling (isClosed(), isInitialized()) or by fixing lifecycle ordering.",
+    cause: "IllegalStateException is a runtime signal that the object is in the wrong state for the operation. Examples: calling write() on a closed stream, next() before hasNext()/initialization, calling start() twice on a Thread, using a Spring bean before context is ready, or a builder pattern method out of order. Java libraries (Optional.get on empty, Iterator.next past end, Stream after terminal op) throw it eagerly.",
+    badCode: `// Wrong 1: writing to a closed stream
+try (OutputStream out = new FileOutputStream("log.txt")) {
+    out.write("line1".getBytes());
+}
+out.write("line2".getBytes()); // IllegalStateException: Stream closed
+
+// Wrong 2: Iterator.next() without hasNext()
+Iterator<String> it = list.iterator();
+while (it.hasNext()) {
+    if (it.next().equals("b")) {
+        it.remove();
+    }
+}
+it.next();  // IllegalStateException if past end (NoSuchElementException for some)
+
+// Wrong 3: Spring bean used before context ready
+@Autowired
+private SomeBean someBean;   // used in a static/init block before Spring initializes
+
+// Wrong 4: calling start() twice on a Thread
+thread.start();
+thread.start();   // IllegalThreadStateException
+
+// Wrong 5: Optional.get() on empty
+Optional<String> opt = Optional.empty();
+String v = opt.get();   // NoSuchElementException (related)
+// or StateException on some APIs`,
+    goodCode: `// Fix 1: check state or restructure lifecycle
+try (OutputStream out = new FileOutputStream("log.txt")) {
+    out.write("line1".getBytes());
+    out.write("line2".getBytes());   // write before close
+}
+
+// Fix 2: use hasNext() / for-each for iterators
+for (String s : list) {
+    if (s.equals("b")) {
+        // use list.removeIf or iterator.remove inside the loop
+    }
+}
+
+// Fix 3: Spring - initialize in @PostConstruct, not in field initializer
+@Component
+public class MyService {
+    @Autowired
+    private SomeBean someBean;
+
+    @PostConstruct
+    public void init() {
+        // someBean is safe to use here
+    }
+}
+
+// Fix 4: guard one-shot lifecycle methods
+if (thread.getState() == Thread.State.NEW) {
+    thread.start();
+}
+
+// Fix 5: Optional - orElse / orElseThrow instead of get
+String v = opt.orElse("default");
+
+// Fix 6: defensive check in your own APIs
+public void write(byte[] data) {
+    if (closed) throw new IllegalStateException("stream is closed");
+    // ...
+}`,
+    steps: [
+      "Read the message — it names the state problem (closed, already subscribed, not initialized)",
+      "Find the object and check its lifecycle: was it closed, terminated, or never started?",
+      "Add a state check before the call (isClosed(), isInitialized()) or reorder the calls",
+      "For streams: do all writes before close — do not write after try-with-resources ended",
+      "For iterators: always call hasNext() before next(); prefer enhanced for-loop",
+      "For Spring beans: use @PostConstruct/ApplicationReadyEvent — not static initializers"
+    ],
+    faqs: [
+      {q: "What is the difference between IllegalStateException and IllegalArgumentException?", a: "IllegalStateException: the object's state is wrong for the call. IllegalArgumentException: the argument value is invalid. Argument checks happen at entry; state checks happen at the time of the call based on lifecycle."},
+      {q: "Why is my stream closed when I want to write?", a: "You called write() after try-with-resources closed it, or after explicit close(). Move writes inside the try block or reopen the stream. Do not reuse a closed stream."},
+      {q: "Does Optional.get() throw IllegalStateException?", a: "Optional.get() throws NoSuchElementException (extends RuntimeException) when empty. Iterator.next() also throws NoSuchElementException. IllegalStateException is from stream/thread/builder state — different classes, similar fail-fast principle."},
+      {q: "How do I know when a Spring bean is ready to use?", a: "Use @PostConstruct on the bean, implement ApplicationRunner/CommandLineRunner, or listen for ApplicationReadyEvent. Field initializers and static blocks run before Spring injects dependencies."},
+      {q: "Should I catch IllegalStateException?", a: "Usually no — it indicates a programming error (wrong call order). Fix the lifecycle. Catch only in a top-level handler for logging or in specific libraries that document it as recoverable."}
+    ],
+    related: ['java-illegalargumentexception', 'java-util-nosuchelementexception'],
+    deepDive: [
+      {
+        heading: 'State vs argument: IllegalState vs IllegalArgument',
+        blocks: [
+          "Both are unchecked RuntimeExceptions, but the semantics differ. IllegalArgumentException: the value passed is wrong (e.g. negative page size). IllegalStateException: the object is in a state where the call does not make sense (stream closed, thread already started).",
+          "Use IAE for input validation at the boundary, ISE for lifecycle guards in your own APIs: `if (closed) throw new IllegalStateException(\"already closed\")`. Both are caught by the same @ControllerAdvice unless you map differently."
+        ]
+      },
+      {
+        heading: 'Streams and close: the write-after-close bug',
+        blocks: [
+          "try-with-resources closes the stream at the end of the block. Any write after the block throws IllegalStateException: Stream closed (or IOException: Stream closed depending on the stream).",
+          "BufferedOutputStream wraps the underlying stream — closing the wrapper closes the underlying. Do not keep a reference and write later. If you need multiple writes across time, keep the stream open for the duration."
+        ]
+      },
+      {
+        heading: 'Spring lifecycle: @PostConstruct and events',
+        blocks: [
+          "Field injection happens after constructor. A field initializer or static block runs before Spring is ready — @Autowired fields are null. Calling methods that need those fields throws NPE or ISE.",
+          "Use @PostConstruct (after injection, before the app serves requests) or ApplicationReadyEvent listener (after the context is fully started). For background startup work, ApplicationRunner is a clean entry point."
+        ]
+      },
+      {
+        heading: 'Iterators, threads, and one-shot objects',
+        blocks: [
+          "Thread: start() can only be called once. Calling start() on a running or terminated thread throws IllegalThreadStateException. Check getState() == Thread.State.NEW.",
+          "Iterator: next() without hasNext() past the end throws NoSuchElementException (not ISE). Some libraries (building a Java Stream) throw IllegalStateException on second terminal operation — use list/collect and reuse the list, not the stream."
+        ]
+      }
+    ],
+    searchKeywords: ["java illegalstateexception", "java lang illegalstateexception", "fix illegalstateexception", "stream already closed java", "java wrong state exception"]
+  },
+  {
+    slug: 'java-util-nosuchelementexception',
+    title: "Fix Java: java.util.NoSuchElementException",
+    exactMessage: `Exception in thread "main" java.util.NoSuchElementException`,
+    metaTitle: "Fix Java NoSuchElementException (Iterator/Optional)",
+    metaDescription: "Fix java.util.NoSuchElementException in Java. Check hasNext() before next(), use Optional.orElse and handle empty stream results with orElseThrow.",
+    shortAnswer: "Java NoSuchElementException means you asked for an element that does not exist — Iterator.next() called past the end, Scanner.next() with no more input, Optional.get() on empty, or Enumeration.nextElement() when empty. Fix by checking hasNext(), using Optional.orElse/orElseThrow, or guarding the source collection for emptiness.",
+    cause: "NoSuchElementException is thrown by element-returning APIs when no element remains: Iterator.next() without hasNext() (or after hasNext() returned false), Scanner.nextX() when the input is exhausted, Optional.get() when the Optional is empty, StringTokenizer.nextToken() with no tokens, and Stream.findFirst().get() on empty. It means the code assumed an element exists but the data source is exhausted.",
+    badCode: `// Wrong 1: Iterator.next() past the end
+Iterator<String> it = list.iterator();
+while (true) {
+    System.out.println(it.next());   // throws at end of list
+}
+
+// Wrong 2: Scanner.next() without input check
+Scanner sc = new Scanner(System.in);
+String line = sc.next();   // NoSuchElementException if no input
+
+// Wrong 3: Optional.get() on empty
+Optional<User> user = repository.findById(id);
+String name = user.get().getName();   // NoSuchElementException if empty
+
+// Wrong 4: findFirst().get() on empty stream
+list.stream().filter(x -> x > 100).findFirst().get();
+
+// Wrong 5: StringTokenizer.nextToken past last token
+StringTokenizer st = new StringTokenizer("a,b,c", ",");
+while (st.hasMoreTokens()) {
+    System.out.println(st.nextToken());
+}
+System.out.println(st.nextToken());   // NoSuchElementException`,
+    goodCode: `// Fix 1: always check hasNext() before next()
+Iterator<String> it = list.iterator();
+while (it.hasNext()) {
+    System.out.println(it.next());
+}
+
+// Fix 2: guard Scanner input
+if (sc.hasNext()) {
+    String token = sc.next();
+} else {
+    // handle end of input
+}
+
+// Fix 3: Optional.orElse / orElseThrow
+String name = repository.findById(id)
+    .map(User::getName)
+    .orElse("Guest");
+
+// or fail with a specific exception
+User user = repository.findById(id)
+    .orElseThrow(() -> new UserNotFoundException(id));
+
+// Fix 4: stream - orElse instead of get
+int firstBig = list.stream()
+    .filter(x -> x > 100)
+    .findFirst()
+    .orElse(-1);
+
+// Fix 5: check before consuming
+if (list.isEmpty()) {
+    return Collections.emptyList();
+}
+String first = list.get(0);
+
+// Fix 6: for-each is always safe (no direct next())
+for (String s : list) {
+    System.out.println(s);
+}`,
+    steps: [
+      "Read the stack trace — it points to next(), get(), or nextToken() on an empty source",
+      "Find the source (Iterator, Scanner, Optional, Stream, Enumeration) and check emptiness",
+      "For Iterator: always use hasNext() before next(); prefer for-each loop",
+      "For Optional: use orElse/orElseThrow instead of get()",
+      "For Stream: use findFirst().orElse(...) / findAny().orElseThrow(...)",
+      "For Scanner: check hasNext()/hasNextLine() before reading"
+    ],
+    faqs: [
+      {q: "What is the difference between NoSuchElementException and IllegalStateException?", a: "NoSuchElementException: no element remains in the source (iterator past end, Optional empty). IllegalStateException: object state does not allow the operation (stream already closed). Different classes, both fail-fast."},
+      {q: "Why is Optional.get() bad?", a: "get() throws NoSuchElementException on empty without a helpful message. Use orElse(value), orElseGet(supplier), or orElseThrow(() -> new YourException(\"context\")) to make the intent explicit."},
+      {q: "How do I avoid it with Scanner?", a: "Use sc.hasNext()/hasNextLine() before sc.next()/nextLine(). Or read until null from BufferedReader: String line; while ((line = br.readLine()) != null) { ... }."},
+      {q: "Is NoSuchElementException checked?", a: "No — unchecked RuntimeException. It does not need to be declared or caught, but catching it usually indicates a logic bug (missing emptiness check)."},
+      {q: "How do I check if a collection is empty before using an iterator?", a: "list.isEmpty() / collection.size() == 0. For maps, map.isEmpty(). For arrays, arr.length == 0. Guard at the boundary before iterating or indexing."}
+    ],
+    related: ['java-lang-illegalstateexception', 'java-arrayindexoutofboundsexception'],
+    deepDive: [
+      {
+        heading: 'Iterator vs for-each vs stream',
+        blocks: [
+          "Manual Iterator requires hasNext() before every next(). The enhanced for-loop calls hasNext() internally — using for-each eliminates the past-the-end risk entirely.",
+          "Stream.findFirst() returns Optional — use orElse(...) instead of get(). Same for findAny(). For max()/min() (Optional) use orElseThrow(() -> new IllegalStateException(\"empty\"))."
+        ]
+      },
+      {
+        heading: 'Optional: get vs orElse vs orElseThrow',
+        blocks: [
+          "Optional.get() is the anti-pattern — it hides emptiness until runtime. `orElse(default)` returns a default. `orElseThrow(() -> new SpecificException(\"id=\" + id))` fails with context.",
+          "For a repository lookup: `repository.findById(id).orElseThrow(() -> new NotFoundException(\"user \" + id))`. Clearer than `if (!opt.isPresent()) throw ...`."
+        ]
+      },
+      {
+        heading: 'Scanner and input exhaustion',
+        blocks: [
+          "Scanner.hasNext() returns false when no more tokens exist. Reading with next() without check throws NoSuchElementException. For lines, hasNextLine()/nextLine().",
+          "When reading from a file, the loop is `while (sc.hasNextLine()) { String line = sc.nextLine(); ... }`. When reading from System.in in an interactive app, check hasNextX before nextX."
+        ]
+      },
+      {
+        heading: 'Enumeration and legacy APIs',
+        blocks: [
+          "Enumeration.nextElement() also throws NoSuchElementException past end. Same rule: while (e.hasMoreElements()) { e.nextElement(); }.",
+          "StringTokenizer.nextToken() throws when no tokens remain (hasMoreTokens() returns false). Consider String.split or a stream for modern code — they throw specific errors or return arrays/empty collections."
+        ]
+      }
+    ],
+    searchKeywords: ["java nosuchelementexception", "java util nosuchelementexception", "fix nosuchelementexception", "iterator next exception java", "optional get empty java"]
   }
+];
+
 
 ];

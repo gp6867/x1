@@ -252,6 +252,11 @@ const ROUTE_MAP = {
   '/java-errors/java-sqlexception-no-suitable-driver': '/java-errors/java-sqlexception-no-suitable-driver',
   '/java-errors/java-illegalargumentexception': '/java-errors/java-illegalargumentexception',
   '/java-errors/java-arithmeticexception-divide-by-zero': '/java-errors/java-arithmeticexception-divide-by-zero',
+  '/java-errors/java-outofmemoryerror-metaspace': '/java-errors/java-outofmemoryerror-metaspace',
+  '/java-errors/java-noclassdeffounderror': '/java-errors/java-noclassdeffounderror',
+  '/java-errors/java-sql-sqlexception-access-denied': '/java-errors/java-sql-sqlexception-access-denied',
+  '/java-errors/java-lang-illegalstateexception': '/java-errors/java-lang-illegalstateexception',
+  '/java-errors/java-util-nosuchelementexception': '/java-errors/java-util-nosuchelementexception',
 };
 
 const PORT = 4173;

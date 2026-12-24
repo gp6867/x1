@@ -1452,4 +1452,34 @@
       <changefreq>monthly</changefreq>
       <priority>0.7</priority>
    </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-outofmemoryerror-metaspace</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-noclassdeffounderror</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-sql-sqlexception-access-denied</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-lang-illegalstateexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
+   <url>
+      <loc>https://www.xoneai.in/java-errors/java-util-nosuchelementexception</loc>
+      <lastmod>2026-12-24</lastmod>
+      <changefreq>monthly</changefreq>
+      <priority>0.7</priority>
+   </url>
 </urlset>
