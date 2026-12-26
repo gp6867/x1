@@ -1788,9 +1788,9 @@ CREATE USER 'app'@'localhost' IDENTIFIED BY 'pw';
 // jdbc:mysql://localhost:3306/app  (inside Docker -> the container itself)`,
     goodCode: `// Fix 1: verify credentials via env, not in source
 // application.properties
-// spring.datasource.url=${DB_URL}
-// spring.datasource.username=${DB_USER}
-// spring.datasource.password=${DB_PASS}
+// spring.datasource.url=\${DB_URL}
+// spring.datasource.username=\${DB_USER}
+// spring.datasource.password=\${DB_PASS}
 // and set them in the container/host env
 
 // Fix 2: grant privileges for the host the app connects from
@@ -1854,7 +1854,7 @@ CREATE USER 'app'@'localhost' IDENTIFIED BY 'pw';
       {
         heading: 'Secure credentials: env, secrets, logging',
         blocks: [
-          "Do not hardcode passwords in application.properties. Use ${DB_PASSWORD} from environment, Kubernetes Secret, Vault, or AWS Secrets Manager. Spring Boot supports spring.datasource.password=${DB_PASSWORD}.",
+          "Do not hardcode passwords in application.properties. Use \${DB_PASSWORD} from environment, Kubernetes Secret, Vault, or AWS Secrets Manager. Spring Boot supports spring.datasource.password=\${DB_PASSWORD}.",
           "Never log the JDBC URL with the password. If you log the URL, redact it: url.replaceAll(\"password=[^&]*\", \"password=***\"). Rotate credentials regularly."
         ]
       }

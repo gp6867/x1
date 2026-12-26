@@ -1786,7 +1786,7 @@ $ git config --global --add safe.directory /srv/app`,
         heading: 'Docker volumes and UID mismatch',
         blocks: [
           "Docker containers often run as root while the host user is 1000. Bind-mounted files become root-owned. Run containers as your user: docker run -u $(id -u):$(id -g), and set USER in the Dockerfile for images.",
-          "For docker-compose: user: '${UID}:${GID}' or build with matching UID. Check ownership on the host: ls -ln file — numeric UID reveals the mismatch."
+          "For docker-compose: user: '\${UID}:\${GID}' or build with matching UID. Check ownership on the host: ls -ln file — numeric UID reveals the mismatch."
         ]
       },
       {
