@@ -6,23 +6,12 @@ export default defineConfig({
   build: {
     minify: 'esbuild',
     cssMinify: true,
+    cssCodeSplit: false,
     rollupOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            // Heavy libraries: Load only when user visits a page that needs them
-            if (id.includes('react-syntax-highlighter')) return 'syntax';
-            if (id.includes('react-markdown') || id.includes('remark')) return 'markdown';
-            
-            // Core React: Load immediately
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router')) return 'vendor';
-            
-            // Everything else (like lucide-react) goes into vendor
-            return 'vendor';
-          }
-        },
+        inlineDynamicImports: true,
       },
     },
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 3000,
   },
 });

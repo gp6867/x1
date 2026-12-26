@@ -270,7 +270,7 @@ async function main() {
     await fs.access(path.join(DIST_DIR, 'index.html'));
   } catch {
     console.error('❌ dist/index.html not found.');
-    process.exit(0);
+    process.exit(1);
   }
 
   console.log(`📡 Starting preview server on port ${PORT}...`);
@@ -290,9 +290,9 @@ async function main() {
     });
     console.log('   ✅ Browser ready\n');
   } catch (err) {
-    console.warn('⚠️  No browser:', err.message);
+    console.error('❌ No browser:', err.message);
     server.httpServer.close();
-    process.exit(0);
+    process.exit(1);
   }
 
   const page = await browser.newPage();
@@ -365,16 +365,21 @@ async function main() {
   console.log(`\n🎉 Done! ${ok} succeeded, ${failed} failed.`);
   console.log(`📂 Output: ${DIST_DIR}/\n`);
 
+  if (failed > 0) {
+    console.error(`❌ ${failed} route(s) prerender fail hue — build fail kar rahe hain`);
+    process.exit(1);
+  }
+
   process.exit(0);
 }
 
 const watchdog = setTimeout(() => {
-  console.warn('\n⚠️  Timeout — deploy continues.');
-  process.exit(0);
+  console.error('\n❌ Prerender TIMEOUT — failing build (old deploy stays live)');
+  process.exit(1);
 }, 900_000);
 watchdog.unref();
 
 main().catch((err) => {
-  console.error('💥 Crash:', err);
-  process.exit(0);
+  console.error('💥 Prerender CRASH:', err);
+  process.exit(1);
 });
